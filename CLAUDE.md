@@ -2,7 +2,11 @@
 
 ### Issue tracker
 
-Issues and specs live as local markdown files under `.scratch/`. See `docs/agents/issue-tracker.md`.
+Issues live as GitHub issues (use `gh`); the spec is `SPEC.md`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default vocabulary. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 

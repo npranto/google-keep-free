@@ -73,7 +73,7 @@ e2e/          Playwright E2E smoke tests
 lib/          Shared modules: auth/ (the signed-in Owner), db/ (the Drizzle client for Neon),
               the Zod-validated env module, and the cn class-name helper
 docs/         Product, architecture, design, ADR, and agent docs (source of truth)
-.scratch/     Local MVP spec and ticket files
+SPEC.md       The MVP implementation spec (the tickets are GitHub issues)
 ```
 
 ## Releases
@@ -100,4 +100,4 @@ To put production back on an earlier version, run **Actions > Rollback > Run wor
 
 ## Roadmap
 
-The MVP is broken into tickets under [.scratch/google-keep-free-mvp/](.scratch/google-keep-free-mvp/): start with [spec.md](.scratch/google-keep-free-mvp/spec.md), then browse [issues/](.scratch/google-keep-free-mvp/issues/). Ticket 01, the application foundation including the Vercel deploy, has shipped. Planned but not yet built: the note features listed above.
+The MVP is broken into tickets tracked as [GitHub issues](https://github.com/npranto/google-keep-free/issues), with sub-issues for the breakdown and native blocking links for the order, and a [project board](https://github.com/users/npranto/projects/7) for progress. Start with [SPEC.md](SPEC.md), then browse the issues. Ticket 01, the application foundation including the Vercel deploy, has shipped. Planned but not yet built: the note features listed above.

@@ -5,9 +5,8 @@ import { requireEnv } from "./env";
 
 // Signs in as the shared test Owner and opens the Notes page. Needs a dedicated
 // Clerk test user whose email contains "+clerk_test" - Clerk's dev instances
-// accept the fixed code 424242 for it, no real inbox needed. See
-// .scratch/google-keep-free-mvp/issues/01.04-static-app-shell-and-empty-state.md
-// "Comments" for how it was created. Production has no test account, so specs
+// accept the fixed code 424242 for it, no real inbox needed. See issue #100
+// (01.04), "Comments", for how it was created. Production has no test account, so specs
 // that use this are never @smoke.
 export async function signInAsOwner(page: Page) {
   const email = requireEnv("E2E_CLERK_TEST_EMAIL");

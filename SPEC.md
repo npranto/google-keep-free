@@ -126,9 +126,10 @@ that Label's Active Notes only.
 
 **Search**: Owner types in the top-bar search field (debounced ~300ms);
 results are a case-insensitive substring match on title/body across Active
-+ Archived Notes (Trashed excluded, Label names not matched); results
-replace the grid content in place without changing the URL/route; clearing
-the query reverts to the prior view/label.
+
+- Archived Notes (Trashed excluded, Label names not matched); results
+  replace the grid content in place without changing the URL/route; clearing
+  the query reverts to the prior view/label.
 
 ## Functional requirements
 
