@@ -1,0 +1,301 @@
+{
+  "skills": {
+    "ns-flow-architecture": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "bb1fbda75e2c6373dceb4871ac20d65739af03aaeaebd804ae3a8e2914a9277b",
+      "installMode": "copy",
+      "skillPath": "skills/ns-flow-architecture/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-flow-bugfix": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "f227d15f729ca6f66c3702845b32ff88c37d92c852c9b94511dd73a3731fc9b9",
+      "installMode": "copy",
+      "skillPath": "skills/ns-flow-bugfix/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-flow-delegate": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "1bc0bccf2233c9ce48185d4b12d5f9ac22a5e20fa041a94fa4815f751ae8feec",
+      "installMode": "copy",
+      "skillPath": "skills/ns-flow-delegate/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-flow-docs": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "0bf9be21a8a39ed3581d85aa63848f0e77c5e28cacd59cf52a6c03f87ad1f6dd",
+      "installMode": "copy",
+      "skillPath": "skills/ns-flow-docs/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-flow-existing-project": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "c936be56e877804ce18feb39212f9cc9f3ca17e922e55a7f40c1c537d5a491e9",
+      "installMode": "copy",
+      "skillPath": "skills/ns-flow-existing-project/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-flow-feature": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "9c3d7a16ef25d1cbfb483613eb5f57806c56b7c3481c4f8d52539fb1852ccf8f",
+      "installMode": "copy",
+      "skillPath": "skills/ns-flow-feature/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-flow-new-project": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "ff81d9248757ceddd327bf34ad938b13bc011c8bec8b8647a40fea3b78572ebb",
+      "installMode": "copy",
+      "skillPath": "skills/ns-flow-new-project/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-flow-ticket": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "8e810016bb2418fa114e9b6ebe610d0eee3ab637c69e4d675f665b63a1792204",
+      "installMode": "copy",
+      "skillPath": "skills/ns-flow-ticket/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-flow-wayfinder": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "bc045eaca88c8dc4a4d5e9040b070e96f38377ddae4c75f2c36a7ae35ddf1711",
+      "installMode": "copy",
+      "skillPath": "skills/ns-flow-wayfinder/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-route": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "8e644239dba37bee12ea7942f8852c5805f46c2b0e98d6ad5a8fe39d38d8d59e",
+      "installMode": "copy",
+      "skillPath": "skills/ns-route/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-architect": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "e3ac15c427bc54b68c28cfc16595974342f42767084e311780cac4fa4167dd41",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-architect/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-branch": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "54f94e6080a9b242796b4468ad3bdc4e725fe7de2ce531d4e68629a75a382bb0",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-branch/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-capture-idea": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "791aefa6073c2d5822ad44b28a09808e174b35a2dc54718cb9ed464c067edd8d",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-capture-idea/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-close": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "b6a76b8f3f74a2685acfb8969d88679b6d28c692315e4a88a3c20ce1663ba469",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-close/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-deploy": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "bccc9fa0e5b4e9be0f80c248622a74a5847d94da77b477f3c38aae2a86e884dd",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-deploy/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-design": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "c1c26fb1ffc9a4d39319a6fe043f55e59a772d8f0c382912fd10677a09bf6dd5",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-design/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-discover-codebase": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "8c7025ad9d11be17868ab4b16663872c712203be1f6564dd414e7fd716905ccd",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-discover-codebase/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-docs": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "fd95da407cee83d767915b79b7d64b72f3fbf9c20319e15f36dff35e33726adb",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-docs/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-grill-me": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "8e2c8eb8ef6646491e5b34a45bf913ec6e6c124400ae2deeae97d6279ceaa5d1",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-grill-me/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-implement": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "ecfcb91bb3be32367cfbb3e6e95b5bc9bd653070dedd3717e85501e39b20472d",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-implement/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-integration-check": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "528b83230849c2fac82b73e39eb93da7208595362bde3f4550b9dac597353151",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-integration-check/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-observe": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "a9804afde84a512f3e8bb9a8782d7cbc7bf34e87051784cb37f83598e0e9f9cc",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-observe/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-postmortem": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "4b36ae221fd06524cb4bf592eaa943762f3a11175e87b02af2f5fe2d360bf96c",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-postmortem/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-pr": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "a2b38811cf9c144d86295eb6f1b1eb52ab1813233c334328a07e892e3856e449",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-pr/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-quality-check": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "0e09376227790d6137333e493d6e5985dd0cb8d23801d08ef30ff8b28e5656ee",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-quality-check/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-review": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "71806f3d6639a985e34459411269325d884b8f6447e1020980f27e7f68a94092",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-review/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-rollback": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "30249274db1acad788cb24dd3c04a6e8a49d6b5693cdc28d280aad681c610bd9",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-rollback/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-save": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "f644382ce3c535db3386e7da68624a616be523b22ea828a4fe995965348667fa",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-save/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-scope-check": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "96e8a34e5bce2c2658becabfd861faab857213c51205d9c085d7667744570d01",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-scope-check/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-spec": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "f2604f6283c83e61dd30f745fc18245508e40c33ebcc749e7b101424879b80c0",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-spec/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-split-ticket": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "0c8e5a886ebaf3d234288bbd8f34c14219d8970bd2eba0bd709b3fcc357bc021",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-split-ticket/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-stakeholder-brief": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "0698e7f54681549584ceb7eafa4b9e3974cd951f04219c3d9e4c47a722d188fc",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-stakeholder-brief/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-start": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "8486b65c1cde43ef44574c1112d748d3e01bb413a129107c1d8115a230d4fb98",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-start/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-tickets": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "73d63ec72b7066895c24d89090c7ddfaa751443700798744ef481cd01f5a99cd",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-tickets/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-understand": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "78532aae4d3ad443744f04fec1c74d241393e70f3d4af77856b9687cefee1c61",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-understand/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-verify": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "86856ab0c69fdf7c2b3d882e4ec2863a411a941ec9d90b5099d31d426a3ee5be",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-verify/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    },
+    "ns-to-wayfinder": {
+      "commit": "21ea711fb3aadd23251fb3afde4263193a3f6250",
+      "computedHash": "d94ad3f30f0b8c348f1a6f531ea336672e5dd3454fe802432fe30ef1d4da5487",
+      "installMode": "copy",
+      "skillPath": "skills/ns-to-wayfinder/SKILL.md",
+      "source": "npranto/ns-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
