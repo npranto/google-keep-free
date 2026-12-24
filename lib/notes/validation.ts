@@ -14,8 +14,9 @@ const bodyText = z.string().max(BODY_MAX).refine(noNul, NUL_MESSAGE);
 
 // A Note needs content in the title or the body, on create and on every later
 // save. Whitespace alone is empty, but the text is kept as typed: autosave
-// sends what the editor shows.
-const hasContent = (note: { title: string; body: string }) =>
+// sends what the editor shows. Exported so the editor can tell a blank Note
+// before it asks the server, with the same rule.
+export const hasContent = (note: { title: string; body: string }) =>
   note.title.trim() !== "" || note.body.trim() !== "";
 const needsContent = {
   message: "A note needs a title or a body",

@@ -16,8 +16,9 @@ rather than by a network boundary:
 - **Writes**: Server Actions, one per operation, invoked from Client Components.
 - **`/api/*` route handlers only where a Server Action does not fit**, and there are
   two. `GET /api/notes/[id]` returns one Note in full (title, body, version) when the
-  editor opens: a grid card carries only a 500-character preview, the read depends on
-  a click so no Server Component can render it ahead of time, and Server Actions run
+  editor dialog opens, fetched from the client once it reads `?note=<id>` (see Routing):
+  a grid card carries only a 500-character preview, the read depends on a click or a
+  link so no Server Component can render it ahead of time, and Server Actions run
   one at a time on the client, so a read through one would wait behind a save still on
   its way. The other is a future Vercel Cron endpoint for trash auto-purge, if/when
   that's built (Cron jobs call a URL, not a Server Action). Not part of MVP. Every
@@ -51,6 +52,7 @@ lib/
     actions.ts               # createNote, updateNote, pinNote, archiveNote, trashNote,
                               # restoreNote, permanentlyDeleteNote
     card.ts                     # toNoteCard(): row -> card shape, capped preview, no body or owner id
+    note-url.ts                  # ?note=<id>: noteHref, readNoteParam, openNote, closeNote (the only history code)
     state-machine.ts          # pure transition() function - no DB, no I/O
     validation.ts               # Zod schemas for note input
   labels/
@@ -76,8 +78,10 @@ app/
   sign-in/[[...sign-in]]/page.tsx
   sign-up/[[...sign-up]]/page.tsx
 components/
-  notes/                                               # NoteCard, NoteGrid, NoteEditor, SearchInput,
-                                                          # use-autosave.ts
+  notes/                                               # NoteCard, NoteCardLink, NoteGrid, SearchInput,
+                                                          # NoteEditorDialog (host and frame, mounted in the
+                                                          # (app) layout), NoteEditorForm, NoteEditorToolbar,
+                                                          # use-note.ts (fetch one Note), use-autosave.ts
   labels/                                                # label sidebar, edit-labels dialog
   ui/                                                     # shadcn/ui primitives
 ```
@@ -97,6 +101,16 @@ rather than by distinct URLs. This preserves refresh/back-button persistence of 
 current filter without needing near-duplicate page files. Search is not a route —
 it's a client-side debounced input whose results replace the grid in place, since
 search has no bookmarking/deep-link requirement.
+
+An open Note is `?note=<id>` on top of that URL
+([ADR 0003](../adr/0003-note-addressed-by-query-parameter.md)), so `?view=` and
+`?label=` stay, and a refresh, a pasted link or a new tab shows the dialog over the
+same view. Opening pushes one history entry with the browser's native
+`history.pushState`, which Next.js folds into its router, so the grid does not
+re-render. Closing goes back, or strips the parameter when the page was loaded
+straight onto the Note. One dialog host in the `(app)` layout reads the parameter, so
+every view gets the dialog and a grid that empties or re-sorts never unmounts it. All
+opening and closing goes through `lib/notes/note-url.ts`.
 
 `/examples` is a separate, internal area for trying hooks and components by hand on
 any deployment (the `useAutosave` page is its first entry). It is closed (404) unless

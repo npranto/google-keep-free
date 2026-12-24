@@ -148,7 +148,12 @@ view (Section 4's table) - not separate component trees.
   autosave status region (Section 16).
 - Closing (backdrop click, Escape, close control) **flushes** the pending
   autosave before closing, matching the architecture's blur/close/
-  `visibilitychange` flush triggers.
+  `visibilitychange` flush triggers. If that save fails, the dialog stays open
+  with the error showing (Section 16) and further close attempts are ignored
+  until the wait ends. The browser's Back and Forward cannot be held this way.
+- An open Note is addressed by `?note=<id>` (ADR 0003): Back closes the dialog,
+  Forward reopens it, and a refresh or pasted link opens it over the same view.
+  Focus returns to the Note's card when the dialog closes.
 - **Trashed notes** open the same dialog in a **read-only** variant: title/
   body render as static text (no textarea, no cursor), only Restore and
   "Delete forever" appear in the toolbar, no autosave status is shown.
@@ -302,7 +307,25 @@ illustration artwork), reused with per-view copy:
   "Saved" for ~2s after success, then fades to nothing (`idle`). No spinner
   icon.
 - This element is `aria-live="polite"` - it is the accessible status live
-  region called for in `CONTEXT.md`, not a separate hidden one.
+  region called for in `CONTEXT.md`, not a separate hidden one. It is always in
+  the markup, so a screen reader hears a change in it, not a new element.
+- "Saved" fades with a short opacity transition once the status goes `idle`, and
+  is hidden from assistive tech when the fade ends. With `prefers-reduced-motion`
+  it disappears with no transition.
+- **Error state** (`error`): an icon plus text in the `destructive` token, and a
+  "Try again" button that sends the same unsaved text again. The dialog picks one
+  of three authored messages and never shows the server's own text:
+  - both title and body blank: "A note needs a title or text." (checked in the
+    editor, with the same rule as the server, so no request is made);
+  - the save finds no such Note (`not_found`): "This note could not be saved. It
+    may have been changed or deleted elsewhere.";
+  - anything else, including a thrown error or a validation message the dialog did
+    not write: "Couldn't save your changes."
+  - Nothing retries by itself. The text stays exactly as typed.
+  - Closing is held while the last save has failed (Section 7), so the error is
+    never left behind on a closed dialog. Until ticket 04's "Reload" exists, a
+    save that can never succeed (a Note changed in another tab) leaves the dialog
+    open; the browser's Back is the only way out, and it drops the unsaved edit.
 - **Conflict state** (`updateNote` returns a version conflict): the status
   text is replaced by a persistent inline warning banner (`warning` semantic
   token) above the toolbar: "This note changed elsewhere. Reload to see the

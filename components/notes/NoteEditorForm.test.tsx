@@ -1,0 +1,274 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { BODY_MAX, TITLE_MAX } from "@/lib/notes/validation";
+
+const { updateNote } = vi.hoisted(() => ({ updateNote: vi.fn() }));
+vi.mock("@/lib/notes/actions", () => ({ updateNote }));
+
+import { NoteEditorForm } from "./NoteEditorForm";
+
+const ID = "0b6f8f64-6d4e-4d7a-9a0e-3f6f7a1f2a11";
+const NOTE = { id: ID, title: "Groceries", body: "Milk", version: 3 };
+
+const saved = (version: number) => ({ ok: true, data: { id: ID, version } });
+const failed = (kind: "validation" | "not_found", message: string) => ({
+  ok: false,
+  error: { kind, message },
+});
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  updateNote.mockReset();
+});
+
+function mount(note = NOTE) {
+  const registerFlush = vi.fn<(flush: () => Promise<boolean>) => () => void>(
+    () => vi.fn(),
+  );
+  const view = render(
+    <NoteEditorForm note={note} registerFlush={registerFlush} />,
+  );
+  return {
+    ...view,
+    registerFlush,
+    title: view.getByLabelText("Title") as HTMLInputElement,
+    body: view.getByLabelText("Note") as HTMLTextAreaElement,
+    status: () => view.getByRole("status"),
+  };
+}
+
+const type = (field: HTMLElement, value: string) =>
+  fireEvent.change(field, { target: { value } });
+
+describe("NoteEditorForm", () => {
+  it("shows the whole title and body, and caps both at the server's limits", () => {
+    const longBody = "x".repeat(1200);
+    const { title, body } = mount({ ...NOTE, body: longBody });
+
+    expect(title.value).toBe("Groceries");
+    expect(body.value).toBe(longBody);
+    expect(title.maxLength).toBe(TITLE_MAX);
+    expect(body.maxLength).toBe(BODY_MAX);
+  });
+
+  it("saves 1s after typing stops with the Note's id and version, then shows Saved", async () => {
+    updateNote.mockResolvedValue(saved(4));
+    const { title, status } = mount();
+    expect(status().textContent).toBe("");
+
+    type(title, "Groceries list");
+    await act(async () => vi.advanceTimersByTime(999));
+    expect(updateNote).not.toHaveBeenCalled();
+
+    await act(async () => vi.advanceTimersByTime(1));
+    expect(updateNote).toHaveBeenCalledWith({
+      id: ID,
+      title: "Groceries list",
+      body: "Milk",
+      version: 3,
+    });
+    expect(status().textContent).toBe("Saved");
+  });
+
+  it("shows Saving... while the save is on its way", async () => {
+    updateNote.mockReturnValue(new Promise(() => {}));
+    const { title, status } = mount();
+
+    type(title, "Groceries list");
+    await act(async () => vi.advanceTimersByTime(1000));
+
+    expect(status().textContent).toBe("Saving...");
+  });
+
+  it("fades Saved out about 2s later, and then it is gone for everyone", async () => {
+    updateNote.mockResolvedValue(saved(4));
+    const { title, status } = mount();
+    type(title, "Groceries list");
+    await act(async () => vi.advanceTimersByTime(1000));
+    const classes = () => status().firstElementChild!.classList;
+    expect(classes().contains("invisible")).toBe(false);
+
+    await act(async () => vi.advanceTimersByTime(2000));
+
+    // Still in the markup so the opacity can fade, but hidden from the screen
+    // and from assistive tech once the fade ends.
+    expect(classes().contains("opacity-0")).toBe(true);
+    expect(classes().contains("invisible")).toBe(true);
+  });
+
+  it("sends the version from the last save, not the one it opened with", async () => {
+    updateNote.mockResolvedValueOnce(saved(4)).mockResolvedValueOnce(saved(5));
+    const { title, body } = mount();
+
+    type(title, "One");
+    await act(async () => vi.advanceTimersByTime(1000));
+    type(body, "Two");
+    await act(async () => vi.advanceTimersByTime(1000));
+
+    expect(updateNote).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ version: 3 }),
+    );
+    expect(updateNote).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ version: 4 }),
+    );
+  });
+
+  it("saves at once when a field loses focus", async () => {
+    updateNote.mockResolvedValue(saved(4));
+    const { title } = mount();
+
+    type(title, "Groceries list");
+    await act(async () => fireEvent.blur(title));
+
+    expect(updateNote).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves from the title to the body on Enter, without typing a newline", () => {
+    const { title, body } = mount();
+    title.focus();
+
+    const notPrevented = fireEvent.keyDown(title, { key: "Enter" });
+
+    expect(notPrevented).toBe(false);
+    expect(document.activeElement).toBe(body);
+  });
+
+  it("does not move on the Enter that confirms an IME candidate", () => {
+    const { title } = mount();
+    title.focus();
+
+    fireEvent.keyDown(title, { key: "Enter", keyCode: 229 });
+
+    expect(document.activeElement).toBe(title);
+  });
+
+  describe("focus on mount", () => {
+    it("goes to the title when nothing has focus yet", () => {
+      const { title } = mount();
+      expect(document.activeElement).toBe(title);
+    });
+
+    it("stays where the Owner already put it", () => {
+      const other = document.createElement("button");
+      document.body.append(other);
+      other.focus();
+
+      mount();
+
+      expect(document.activeElement).toBe(other);
+      other.remove();
+    });
+  });
+
+  describe("when a save does not go through", () => {
+    it("says a Note needs a title or text, and does not ask the server, when both are blank", async () => {
+      const { title, body, status, getByRole } = mount();
+
+      type(title, "");
+      type(body, "");
+      await act(async () => vi.advanceTimersByTime(1000));
+
+      expect(updateNote).not.toHaveBeenCalled();
+      expect(status().textContent).toBe("A note needs a title or text.");
+      // getByRole throws when there is no such button.
+      getByRole("button", { name: "Try again" });
+      // The text stays as the Owner left it.
+      expect(title.value).toBe("");
+    });
+
+    it("says the Note may have been changed or deleted elsewhere when it is not found", async () => {
+      updateNote.mockResolvedValue(failed("not_found", "raw server text"));
+      const { title, status } = mount();
+
+      type(title, "Groceries list");
+      await act(async () => vi.advanceTimersByTime(1000));
+
+      expect(status().textContent).toBe(
+        "This note could not be saved. It may have been changed or deleted elsewhere.",
+      );
+    });
+
+    it.each([
+      [
+        "a validation message the dialog did not write",
+        () =>
+          Promise.resolve(
+            failed("validation", "Too small: expected number to be >0"),
+          ),
+      ],
+      ["a thrown error", () => Promise.reject(new Error("network down"))],
+    ])("gives one generic message for %s", async (_case, fail) => {
+      updateNote.mockImplementation(fail);
+      const { title, status } = mount();
+
+      type(title, "Groceries list");
+      await act(async () => vi.advanceTimersByTime(1000));
+
+      expect(status().textContent).toBe("Couldn't save your changes.");
+    });
+
+    it("sends the same text again on Try again, and then shows Saved", async () => {
+      updateNote
+        .mockResolvedValueOnce(failed("validation", "x"))
+        .mockResolvedValueOnce(saved(4));
+      const { title, status, getByRole } = mount();
+      type(title, "Groceries list");
+      await act(async () => vi.advanceTimersByTime(1000));
+
+      await act(async () => getByRole("button", { name: "Try again" }).click());
+
+      expect(updateNote).toHaveBeenCalledTimes(2);
+      expect(updateNote).toHaveBeenLastCalledWith(
+        expect.objectContaining({ title: "Groceries list", version: 3 }),
+      );
+      expect(status().textContent).toBe("Saved");
+    });
+  });
+
+  describe("the flush it hands to its frame", () => {
+    it("registers one on mount, and the frame can use it to save at once", async () => {
+      updateNote.mockResolvedValue(saved(4));
+      const { title, registerFlush } = mount();
+      expect(registerFlush).toHaveBeenCalledTimes(1);
+      const flush = registerFlush.mock.calls[0][0];
+
+      type(title, "Groceries list");
+      let kept: boolean | undefined;
+      await act(async () => {
+        kept = await flush();
+      });
+
+      expect(kept).toBe(true);
+      expect(updateNote).toHaveBeenCalledTimes(1);
+    });
+
+    it("tells the frame it failed, so the frame can hold the close", async () => {
+      updateNote.mockResolvedValue(failed("validation", "x"));
+      const { title, registerFlush } = mount();
+      const flush = registerFlush.mock.calls[0][0];
+
+      type(title, "Groceries list");
+      let kept: boolean | undefined;
+      await act(async () => {
+        kept = await flush();
+      });
+
+      expect(kept).toBe(false);
+    });
+
+    it("lets go of it when the form goes away", () => {
+      const { registerFlush, unmount } = mount();
+      const unregister = registerFlush.mock.results[0].value;
+
+      unmount();
+
+      expect(unregister).toHaveBeenCalledTimes(1);
+    });
+  });
+});

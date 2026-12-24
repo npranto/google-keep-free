@@ -10,7 +10,13 @@ const { authMock, redirectMock } = vi.hoisted(() => ({
 
 vi.mock("@clerk/nextjs/server", () => ({ auth: authMock }));
 vi.mock("next/navigation", () => ({ redirect: redirectMock }));
+// The dialog is client code that reaches the database through its save action.
+// This test only needs to know it is mounted, not what it does.
+vi.mock("@/components/notes/NoteEditorDialog", () => ({
+  NoteEditorDialog: () => null,
+}));
 
+import { NoteEditorDialog } from "@/components/notes/NoteEditorDialog";
 import { AppShell } from "@/components/shell/AppShell";
 
 import AppLayout from "./layout";
@@ -31,8 +37,16 @@ describe("(app) layout guard", () => {
   it("wraps the page in AppShell for a signed-in Owner", async () => {
     authMock.mockResolvedValue({ userId: "user_123" });
     const result = await AppLayout({ children: "page" });
-    expect(result.type).toBe(AppShell);
-    expect(result.props.children).toBe("page");
+    const [shell] = result.props.children;
+    expect(shell.type).toBe(AppShell);
+    expect(shell.props.children).toBe("page");
     expect(redirectMock).not.toHaveBeenCalled();
+  });
+
+  it("mounts the Note dialog beside the shell, not inside a page", async () => {
+    authMock.mockResolvedValue({ userId: "user_123" });
+    const result = await AppLayout({ children: "page" });
+    const [, suspense] = result.props.children;
+    expect(suspense.props.children.type).toBe(NoteEditorDialog);
   });
 });

@@ -71,7 +71,11 @@ async function attemptSave(
 
 export function useAutosave(options: AutosaveOptions): {
   status: AutosaveStatus;
-  flush: () => void;
+  // Saves the newest text now. The promise says whether it is kept: true when it
+  // is saved, or there was nothing to save, false when the save failed. It
+  // settles after the one more save of journey 6, never rejects, and a caller
+  // that does not need the answer can ignore it.
+  flush: () => Promise<boolean>;
 } {
   const { values } = options;
 
@@ -100,6 +104,11 @@ export function useAutosave(options: AutosaveOptions): {
   const saveIsRunning = useRef(false);
   const needsAnotherSave = useRef(false);
 
+  // Callers of flush() who are waiting to hear whether the newest text is kept.
+  // They are all answered at once, when a round of saving ends with nothing
+  // more to send.
+  const waiters = useRef<Array<(kept: boolean) => void>>([]);
+
   const [status, setStatus] = useState<AutosaveStatus>("idle");
   const savedMessageTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -108,9 +117,16 @@ export function useAutosave(options: AutosaveOptions): {
   const isMounted = useRef(false);
 
   // Journeys 3 to 8: saves the newest text now, unless there is nothing new to
-  // save or a save is already running. The typing timer, the tab, unmounting and
-  // the caller's flush() all come through here.
-  const saveNow = useCallback(function saveNow() {
+  // save or a save is already running. Every way of saving comes through here,
+  // by way of saveNow below.
+  const saveOnce = useCallback(function saveOnce() {
+    // Answers everyone waiting on flush() with whether the newest text is kept.
+    const settle = (kept: boolean) => {
+      const waiting = waiters.current;
+      waiters.current = [];
+      for (const answer of waiting) answer(kept);
+    };
+
     // Journey 3: the wait is no longer needed, so the same edit is not sent twice.
     clearTimeout(typingPauseTimer.current);
 
@@ -126,6 +142,7 @@ export function useAutosave(options: AutosaveOptions): {
       // Journey 8: undoing back to the saved text means nothing is unsaved, so
       // an earlier error no longer applies.
       if (isMounted.current) setStatus((s) => (s === "error" ? "idle" : s));
+      settle(true);
       return;
     }
 
@@ -135,8 +152,10 @@ export function useAutosave(options: AutosaveOptions): {
 
     // Journey 8: a failed save leaves the text unsaved, and nothing retries on
     // its own. The next edit or flush sends it again.
+    let kept = false;
     attemptSave(save, valuesToSave)
       .then((succeeded) => {
+        kept = succeeded;
         if (succeeded) lastSavedValues.current = valuesToSave;
 
         // Journey 9: the editor is gone, so there is nothing to update.
@@ -156,12 +175,27 @@ export function useAutosave(options: AutosaveOptions): {
         saveIsRunning.current = false;
 
         // Journey 6: the one extra save, with whatever the newest text is now.
+        // Those waiting on flush() hear about that one, not this one.
         if (needsAnotherSave.current) {
           needsAnotherSave.current = false;
-          saveNow();
+          saveOnce();
+          return;
         }
+        settle(kept);
       });
   }, []);
+
+  // What callers know as flush(), and what the typing timer, the tab and
+  // unmounting call: save now, and say whether the newest text is kept.
+  const saveNow = useCallback(
+    function saveNow() {
+      return new Promise<boolean>((resolve) => {
+        waiters.current.push(resolve);
+        saveOnce();
+      });
+    },
+    [saveOnce],
+  );
 
   // Journeys 1 and 2: every change to the text restarts the wait.
   useEffect(() => {

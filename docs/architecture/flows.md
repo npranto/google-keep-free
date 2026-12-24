@@ -56,8 +56,16 @@ UI: owner clicks "New note", starts typing title/body
 
 ```
 UI: owner clicks a Note card in the grid
-→ components/notes/NoteEditorDialog.tsx (03.03.02) opens and fetches GET /api/notes/<id>
+→ components/notes/NoteCardLink.tsx: a plain click calls openNote(id) in lib/notes/note-url.ts,
+  which pushes ?note=<id> onto the current URL with history.pushState (no server navigation, so
+  the grid does not re-render). A modified click, a refresh, a pasted link or a new tab loads the
+  page with the dialog already open, over the same ?view= and ?label=
+→ components/notes/NoteEditorDialog.tsx (mounted once in the (app) layout) reads ?note=<id>
+  and the dialog frame opens at once, with a skeleton that fades in after 150 ms
+→ components/notes/use-note.ts fetches GET /api/notes/<id>
   (a card carries only a 500-character preview and no version, so the editor reads the Note itself)
+  → an id that is not a UUID is "not found" with no request, and the id is encoded into the path
+  → a late answer for an earlier id is dropped, so one Note never shows under another's URL
 → app/api/notes/[id]/route.ts: GET(request, { params })
   → lib/notes/queries.ts: getOwnedNote(id)
     → getOwnerId()
@@ -65,17 +73,45 @@ UI: owner clicks a Note card in the grid
     → database: SELECT * FROM notes WHERE owner_id=? AND id=?   (any state)
 → response: 200 { id, title, body, version }, or 404 { error: "not_found" } for a missing id,
   another Owner's Note and a malformed id alike; Cache-Control: private, no-store
-→ UI: title and body fields show the full text; the dialog keeps `version` for autosave
+→ UI: NoteEditorForm mounts only now, with the full text (useAutosave takes its "last saved"
+  baseline from what it mounts with); focus moves from Close to the title unless the owner
+  already moved it; the form keeps `version` for autosave
+→ 404 → "This note no longer exists." with Close, and the grid refreshes so a stale card goes away
+→ any other failure (network, 5xx, the signed-out HTML) → "Couldn't load this note." with Retry
+```
+
+## Close the note editor
+
+```
+UI: owner presses Escape, clicks Close, or clicks the overlay
+→ NoteEditorDialog.requestClose(): awaits the form's flush() (registered by NoteEditorForm)
+  → nothing unsaved, or the save is kept → closeNote()
+  → the save fails → the dialog stays open with the error and the text intact; a close asked
+    for while the wait is running is ignored
+  → no form mounted yet (loading, not found, error) → closes at once
+→ lib/notes/note-url.ts: closeNote()
+  → this page session pushed the entry → history.back(), so Forward reopens the dialog
+  → otherwise (refresh, pasted link, new tab) → history.replaceState strips only ?note=
+→ focus returns to that card's link, found by Note id (the card may have re-sorted)
+Browser Back and Forward are not held: a save that fails while Back is pressed is lost
+without a message (ADR 0003).
 ```
 
 ## Autosave note (edit title/body)
 
 ```
 UI: owner types in the open note editor
-→ components/notes/use-autosave.ts: scheduleSave(title, body) on every keystroke
+→ components/notes/use-autosave.ts: useAutosave({ values, save }) restarts a 1s timer on every change
   → debounced 1s; also flushed immediately on blur, editor close, visibilitychange
-  → serialized: if a save is in flight, newer edits queue in pendingRef and flush next
-→ flush() calls updateNote({ id, title, body, version }) Server Action
+  → serialized: only one save runs at a time; an edit or flush that arrives meanwhile sets
+    needsAnotherSave, and ONE more save sends the newest text when the running one ends
+  → nothing is saved when the text equals what the server last accepted
+→ flush() returns a promise: true when the newest text is kept (or nothing was unsaved), false when
+  the save failed; it never rejects and waits for the one queued follow-up save
+→ components/notes/NoteEditorForm.tsx: the save closure
+  → both fields blank (hasContent in validation.ts, the server's own rule) → no request, status "error"
+  → otherwise calls updateNote({ id, title, body, version }) Server Action, with the version from the
+    previous save's result, never from the grid behind
 → lib/notes/actions.ts: updateNote(input)
   → validation.ts: updateNoteSchema.safeParse(input) - enforces 300/20,000 char caps server-side,
                    and a title or a body; a failure returns kind "validation" before anything else
@@ -90,6 +126,8 @@ UI: owner types in the open note editor
   → ok: true → UI sets status "saved" and keeps the returned version for the next save
   → ok: false, kind: "conflict" (ticket 04) → UI sets status "conflict", shows non-blocking
     "changed elsewhere, reload" banner, stops further autosaves until reload
+  → ok: false, any other kind → status "error"; the closure picks one of three authored messages
+    (see ui-spec section 16), so a raw server message never reaches the screen
 → UI: "Saving... / Saved" accessible live-region status updates throughout
 ```
 
