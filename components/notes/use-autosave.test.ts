@@ -287,6 +287,148 @@ describe("useAutosave", () => {
     expect(save).toHaveBeenCalledTimes(1);
   });
 
+  // The dialog waits on flush() before it closes, to learn whether the last
+  // edit was kept. It must answer, and it must never throw.
+  describe("the result of flush()", () => {
+    it("is true once the newest text is saved", async () => {
+      const save = vi.fn<Save>().mockResolvedValue(SAVED);
+      const { result, rerender } = mount(save);
+
+      rerender({ values: { title: "Groceries", body: "" }, save });
+      let kept: boolean | undefined;
+      await act(async () => {
+        kept = await result.current.flush();
+      });
+
+      expect(kept).toBe(true);
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+
+    it("is true at once when there is nothing unsaved", async () => {
+      const save = vi.fn<Save>().mockResolvedValue(SAVED);
+      const { result } = mount(save, { title: "Groceries", body: "" });
+
+      let kept: boolean | undefined;
+      await act(async () => {
+        kept = await result.current.flush();
+      });
+
+      expect(kept).toBe(true);
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["returns a failure", () => Promise.resolve(FAILED)],
+      ["throws", () => Promise.reject(new Error("network down"))],
+      [
+        "throws before it returns",
+        () => {
+          throw new Error("no id yet");
+        },
+      ],
+    ])("is false, never a rejection, when the save %s", async (_c, fail) => {
+      const save = vi.fn<Save>().mockImplementation(fail);
+      const { result, rerender } = mount(save);
+
+      rerender({ values: { title: "Groceries", body: "" }, save });
+      let kept: boolean | undefined;
+      await act(async () => {
+        kept = await result.current.flush();
+      });
+
+      expect(kept).toBe(false);
+      expect(result.current.status).toBe("error");
+    });
+
+    it("waits for the one more save when a save is already running", async () => {
+      let finishFirst!: () => void;
+      const save = vi
+        .fn<Save>()
+        .mockImplementationOnce(
+          () => new Promise((resolve) => (finishFirst = () => resolve(SAVED))),
+        )
+        .mockResolvedValue(SAVED);
+      const { result, rerender } = mount(save);
+      rerender({ values: { title: "A", body: "" }, save });
+      await act(async () => vi.advanceTimersByTime(1000));
+
+      // Typed more, then closed, while the first save is on its way.
+      rerender({ values: { title: "AB", body: "" }, save });
+      let kept: boolean | undefined;
+      const answer = result.current.flush().then((value) => (kept = value));
+      await act(async () => {});
+      expect(kept).toBeUndefined();
+
+      await act(async () => finishFirst());
+      await answer;
+
+      expect(kept).toBe(true);
+      expect(save).toHaveBeenCalledTimes(2);
+      expect(save).toHaveBeenLastCalledWith({ title: "AB", body: "" });
+    });
+
+    it("is false when the running save is kept but the one more save fails", async () => {
+      let finishFirst!: () => void;
+      const save = vi
+        .fn<Save>()
+        .mockImplementationOnce(
+          () => new Promise((resolve) => (finishFirst = () => resolve(SAVED))),
+        )
+        .mockResolvedValue(FAILED);
+      const { result, rerender } = mount(save);
+      rerender({ values: { title: "A", body: "" }, save });
+      await act(async () => vi.advanceTimersByTime(1000));
+
+      rerender({ values: { title: "AB", body: "" }, save });
+      let kept: boolean | undefined;
+      const answer = result.current.flush().then((value) => (kept = value));
+      await act(async () => finishFirst());
+      await answer;
+
+      expect(kept).toBe(false);
+    });
+
+    it("is true after a running save when no text is newer, without saving again", async () => {
+      let finishFirst!: () => void;
+      const save = vi
+        .fn<Save>()
+        .mockImplementationOnce(
+          () => new Promise((resolve) => (finishFirst = () => resolve(SAVED))),
+        )
+        .mockResolvedValue(SAVED);
+      const { result, rerender } = mount(save);
+      rerender({ values: { title: "A", body: "" }, save });
+      await act(async () => vi.advanceTimersByTime(1000));
+
+      let kept: boolean | undefined;
+      const answer = result.current.flush().then((value) => (kept = value));
+      await act(async () => finishFirst());
+      await answer;
+
+      expect(kept).toBe(true);
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+
+    it("answers every caller that is waiting", async () => {
+      let finishFirst!: () => void;
+      const save = vi
+        .fn<Save>()
+        .mockImplementationOnce(
+          () => new Promise((resolve) => (finishFirst = () => resolve(SAVED))),
+        )
+        .mockResolvedValue(SAVED);
+      const { result, rerender } = mount(save);
+      rerender({ values: { title: "A", body: "" }, save });
+      await act(async () => vi.advanceTimersByTime(1000));
+
+      const first = result.current.flush();
+      const second = result.current.flush();
+      await act(async () => finishFirst());
+
+      await expect(Promise.all([first, second])).resolves.toEqual([true, true]);
+    });
+  });
+
   it("keeps the same flush function across renders, so it is safe in effect dependencies", () => {
     const save = vi.fn<Save>().mockResolvedValue(SAVED);
     const { result, rerender } = mount(save);

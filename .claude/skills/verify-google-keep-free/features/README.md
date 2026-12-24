@@ -10,5 +10,6 @@ One file per user-facing feature, from the user's side. A ticket that adds or ch
 | Forge-test rendering demo           | [forge-test.md](forge-test.md)     | public, server/client/streamed/lazy    |
 | Public pages                        | [public-pages.md](public-pages.md) | `/about`, `/faq`, `/stuff`, `/sign-up` |
 | Composer                            | [composer.md](composer.md)         | "Take a note...", close to save it     |
+| Note editor dialog                  | [note-editor.md](note-editor.md)   | click a card, edit with autosave       |
 
-Not built yet (tickets 03 to 19): editing, pinning, archiving, deleting, coloring, labeling and searching notes, sign-out. Their files are added with those tickets.
+Not built yet (tickets 04 to 19): the conflict banner, pinning, archiving, deleting, coloring, labeling and searching notes, sign-out. Their files are added with those tickets.

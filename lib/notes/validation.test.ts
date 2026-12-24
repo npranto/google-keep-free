@@ -4,8 +4,26 @@ import {
   BODY_MAX,
   TITLE_MAX,
   createNoteSchema,
+  hasContent,
   updateNoteSchema,
 } from "./validation";
+
+// The editor checks this before it saves, so it must say what the schema says.
+describe("hasContent", () => {
+  it.each([
+    [{ title: "Groceries", body: "" }, true],
+    [{ title: "", body: "milk" }, true],
+    [{ title: "", body: "" }, false],
+    [{ title: "  ", body: "\n\t" }, false],
+  ])("for %j answers %s, as updateNoteSchema does", (note, expected) => {
+    expect(hasContent(note)).toBe(expected);
+    const version = 1;
+    const id = "0b6f8f64-6d4e-4d7a-9a0e-3f6f7a1f2a11";
+    expect(updateNoteSchema.safeParse({ ...note, id, version }).success).toBe(
+      expected,
+    );
+  });
+});
 
 describe("createNoteSchema", () => {
   it("accepts a title of exactly the limit", () => {

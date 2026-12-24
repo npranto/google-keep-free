@@ -31,9 +31,9 @@ type Props = {
   onLeave: () => void; // focus left the editor
 };
 
-// A stand-in for the note editor dialog (03.03): two fields and the status,
-// wired to the real useAutosave the way the dialog will wire it. Leaving the
-// editor calls flush(), as closing the dialog will.
+// A showcase of useAutosave: two fields and the status, wired to the real hook
+// the way NoteEditorForm wires it. Leaving the editor calls flush(), as the
+// dialog does when a field loses focus. The real dialog is NoteEditorDialog.
 export function AutosaveEditor({
   initial,
   save,
