@@ -34,13 +34,23 @@ export async function createNote(
   return { ok: true, data: note };
 }
 
+// The Notes an Owner may still edit: theirs, and not Trashed (read-only).
+// updateNote's write and its follow-up read both start from this, so the read
+// can never answer for a Note the write was not allowed to touch. That is what
+// keeps "conflict" from revealing that another Owner's or a Trashed Note exists.
+const editableBy = (id: string, ownerId: string) =>
+  and(eq(notes.id, id), eq(notes.ownerId, ownerId), ne(notes.state, "trashed"));
+
 // Saves one version of a Note's title and body. Debounce and queueing live in
 // the client hook, so this stays a plain "save this version" call. One atomic
-// statement is the whole concurrency check: it matches only if the Note is the
-// Owner's, still at the version the client read, and not Trashed (read-only).
-// Zero rows therefore covers a stale version, another Owner's id, a missing id
-// and a Trashed Note alike, and answers all four the same so it reveals nothing
-// about which one it was. Telling a stale version apart is ticket 04.
+// statement is the whole concurrency check: it matches only if the Note is
+// editable by the Owner and still at the version the client read. Zero rows
+// then has two meanings, told apart by one follow-up read of the same editable
+// Note: it exists, so the version was stale ("conflict"), or it does not, so the
+// id is missing, another Owner's or Trashed ("not_found"). The last three are
+// answered the same on purpose, so the answer reveals nothing about which.
+// Known limit: a save that was applied but whose response was lost is retried
+// with the old version, and so reads as "conflict" (there is no idempotency token).
 export async function updateNote(
   input: unknown,
 ): Promise<ActionResult<{ id: string; version: number }>> {
@@ -65,17 +75,26 @@ export async function updateNote(
       version: sql`${notes.version} + 1`,
       updatedAt: sql`now()`,
     })
-    .where(
-      and(
-        eq(notes.id, id),
-        eq(notes.ownerId, ownerId),
-        eq(notes.version, version),
-        ne(notes.state, "trashed"),
-      ),
-    )
+    .where(and(editableBy(id, ownerId), eq(notes.version, version)))
     .returning({ id: notes.id, version: notes.version });
 
   if (!note) {
+    // The Note is there and editable, so only its version can have failed. This
+    // read is not part of the write's atomicity: it only explains a loss the
+    // write already decided, and either answer is safe if the Note changes
+    // again in between.
+    const [stillThere] = await db
+      .select({ id: notes.id })
+      .from(notes)
+      .where(editableBy(id, ownerId))
+      .limit(1);
+
+    if (stillThere) {
+      return {
+        ok: false,
+        error: { kind: "conflict", message: "This note changed elsewhere" },
+      };
+    }
     return {
       ok: false,
       error: { kind: "not_found", message: "This note could not be saved" },

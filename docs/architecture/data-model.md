@@ -136,9 +136,13 @@ zero rows, the same as a missing Note.
 - If the row's current `version` doesn't match the one the client last read, zero
   rows are updated — Postgres itself is the referee; there is no separate locking
   mechanism and no race window between "check the version" and "write."
-- Zero rows returned triggers a cheap follow-up `SELECT` to disambiguate "version was
-  stale" (real conflict) from "note doesn't exist / isn't yours" (a different
-  `ActionResult` error kind) — see `system.md`'s Errors section.
+- Zero rows returned triggers a cheap follow-up `SELECT` of the same live Note:
+  `WHERE id = ? AND owner_id = ? AND state <> 'trashed'`. It disambiguates "version
+  was stale" (a row is still there: `conflict`) from "note doesn't exist / isn't yours
+  / is Trashed" (no row: `not_found`) — see `system.md`'s Errors section. The write
+  and the read share one predicate (`editableBy`), so the answer never reveals that a
+  Note the Owner cannot edit exists. The read is not part of the write's atomicity: it
+  only explains a loss the write already decided.
 - Every other mutation (`pinNote`, `archiveNote`, `trashNote`, `restoreNote`, label
   assignment) does **not** check `version` — the brief's optimistic-concurrency
   requirement is specifically about concurrent edits to note text, not toggle-style

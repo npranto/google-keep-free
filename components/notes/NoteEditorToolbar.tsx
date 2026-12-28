@@ -1,29 +1,51 @@
-import { CircleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 
 import type { AutosaveStatus } from "@/components/notes/use-autosave";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+// Authored here, never taken from the server (ticket 04, acceptance criterion 2).
+const CONFLICT_MESSAGE =
+  "This note changed elsewhere. Reload to see the latest version.";
+
 type Props = {
   status: AutosaveStatus;
   errorMessage: string; // what to say when the status is "error"
   onRetry: () => void;
+  onReload: () => void; // the way out of the "conflict" status
 };
 
 // The bottom row of the dialog. The status is the live region ui-spec section
 // 16 asks for: always in the markup, so a screen reader hears a change in it
 // and not a new element. Tickets 05 to 10 add their buttons before the status,
 // in the marked place; the form needs no change for them.
-export function NoteEditorToolbar({ status, errorMessage, onRetry }: Props) {
+export function NoteEditorToolbar({
+  status,
+  errorMessage,
+  onRetry,
+  onReload,
+}: Props) {
   // "Saved" stays in the markup for a moment after the status goes idle, so its
   // opacity can fade instead of the text vanishing. It is true from "saved"
   // until the next save starts or fails.
   const [fadingSaved, setFadingSaved] = useState(false);
   if (status === "saved" && !fadingSaved) setFadingSaved(true);
-  if ((status === "saving" || status === "error") && fadingSaved) {
+  if (
+    (status === "saving" || status === "error" || status === "conflict") &&
+    fadingSaved
+  ) {
     setFadingSaved(false);
   }
+
+  // Both the error and the conflict states sit in the same slot and the same
+  // row height, so the dialog does not move when either appears.
+  const tone =
+    status === "error"
+      ? "text-destructive"
+      : status === "conflict"
+        ? "text-warning"
+        : "text-muted-foreground";
 
   return (
     <div className="flex items-center gap-2 border-t px-3 py-2">
@@ -32,13 +54,7 @@ export function NoteEditorToolbar({ status, errorMessage, onRetry }: Props) {
           "Try again" button. Without it the row grows when a status appears and
           the dialog jumps. */}
       <div className="ml-auto flex min-h-8 min-w-0 items-center gap-2 text-sm">
-        <p
-          role="status"
-          className={cn(
-            "min-w-0",
-            status === "error" ? "text-destructive" : "text-muted-foreground",
-          )}
-        >
+        <p role="status" className={cn("min-w-0", tone)}>
           {status === "saving" && "Saving..."}
           {(status === "saved" || (status === "idle" && fadingSaved)) && (
             // invisible, not just transparent: once the fade ends the text is
@@ -58,10 +74,21 @@ export function NoteEditorToolbar({ status, errorMessage, onRetry }: Props) {
               {errorMessage}
             </span>
           )}
+          {status === "conflict" && (
+            <span className="flex items-center gap-1.5">
+              <TriangleAlertIcon aria-hidden className="size-4 shrink-0" />
+              {CONFLICT_MESSAGE}
+            </span>
+          )}
         </p>
         {status === "error" && (
           <Button type="button" variant="outline" size="sm" onClick={onRetry}>
             Try again
+          </Button>
+        )}
+        {status === "conflict" && (
+          <Button type="button" variant="outline" size="sm" onClick={onReload}>
+            Reload
           </Button>
         )}
       </div>

@@ -540,6 +540,133 @@ test.describe("note editor dialog: editing", () => {
   });
 });
 
+// Two tabs of one signed-in browser share a session, so a second page can edit
+// the Note the first one has open. It saves a new title and closes, which leaves
+// the first page on a version the server has moved past: its next save is
+// rejected. Ticket 04 (#134).
+const CONFLICT_MESSAGE =
+  "This note changed elsewhere. Reload to see the latest version.";
+
+async function openNote(page: Page, label: string) {
+  await signInAsOwner(page);
+  const title = uniqueTitle(label);
+  await createNote(page, title);
+  await cardLink(page, title).click();
+  await expect(titleField(page)).toBeFocused();
+  return { title, id: openNoteId(page) };
+}
+
+async function saveInAnotherTab(page: Page, id: string, title: string) {
+  const other = await page.context().newPage();
+  await other.goto(`/?note=${id}`);
+  await titleField(other).fill(title);
+  await expect(status(other)).toHaveText("Saved");
+  await other.close();
+}
+
+test.describe("note editor dialog: a Note changed in another tab", () => {
+  test("shows the changed-elsewhere message with Reload, and sends no more saves while it is up", async ({
+    page,
+  }) => {
+    const { title, id } = await openNote(page, "conflict");
+    await saveInAnotherTab(page, id, `${title} from the other tab`);
+
+    const saves: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.headers()["next-action"]) {
+        saves.push(request.url());
+      }
+    });
+    await titleField(page).fill(`${title} mine`);
+
+    await expect(status(page)).toHaveText(CONFLICT_MESSAGE);
+    await expect(
+      dialog(page).getByRole("button", { name: "Reload" }),
+    ).toBeVisible();
+    await expect(
+      dialog(page).getByRole("button", { name: "Try again" }),
+    ).toHaveCount(0);
+    const sentSoFar = saves.length;
+    expect(sentSoFar).toBe(1);
+
+    // Typing, and moving focus between the fields (a blur would save at once):
+    // the fields stay editable, and nothing more reaches the server.
+    await titleField(page).fill(`${title} mine, still typing`);
+    await bodyField(page).click();
+    await bodyField(page).fill("more text");
+    await titleField(page).click();
+    await expect(titleField(page)).toHaveValue(`${title} mine, still typing`);
+    await expect(status(page)).toHaveText(CONFLICT_MESSAGE);
+    expect(saves.length).toBe(sentSoFar);
+  });
+
+  test("Reload shows the other tab's version, clears the message, and saving works again", async ({
+    page,
+  }) => {
+    const { title, id } = await openNote(page, "reload");
+    const theirs = `${title} from the other tab`;
+    await saveInAnotherTab(page, id, theirs);
+    await titleField(page).fill(`${title} mine`);
+    await expect(status(page)).toHaveText(CONFLICT_MESSAGE);
+
+    await dialog(page).getByRole("button", { name: "Reload" }).click();
+
+    await expect(titleField(page)).toHaveValue(theirs);
+    // The Reload button is gone, so focus must not be left on the dialog's box.
+    await expect(titleField(page)).toBeFocused();
+    await expect(status(page)).toHaveText("");
+    await expect(
+      dialog(page).getByRole("button", { name: "Reload" }),
+    ).toHaveCount(0);
+    // The card behind the dialog stops showing the old text, too.
+    await expect(
+      page.getByRole("link", {
+        name: theirs,
+        exact: true,
+        includeHidden: true,
+      }),
+    ).toBeAttached();
+
+    await titleField(page).fill(`${theirs}, then more`);
+    await expect(status(page)).toHaveText("Saved");
+  });
+
+  test("Escape closes at once and discards the text, instead of getting stuck", async ({
+    page,
+  }) => {
+    const { title, id } = await openNote(page, "discard");
+    const theirs = `${title} from the other tab`;
+    await saveInAnotherTab(page, id, theirs);
+    await titleField(page).fill(`${title} mine`);
+    await expect(status(page)).toHaveText(CONFLICT_MESSAGE);
+
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+
+    await page.reload();
+    await expect(cardLink(page, theirs)).toBeVisible();
+    await expect(cardLink(page, `${title} mine`)).toHaveCount(0);
+  });
+
+  test("keeps its size and place when the message appears", async ({
+    page,
+  }) => {
+    const { title, id } = await openNote(page, "conflict shift");
+    await dialog(page).evaluate((element) =>
+      Promise.all(
+        element.getAnimations().map((animation) => animation.finished),
+      ),
+    );
+    const resting = await dialog(page).boundingBox();
+    await saveInAnotherTab(page, id, `${title} from the other tab`);
+
+    await titleField(page).fill(`${title} mine`);
+    await expect(status(page)).toHaveText(CONFLICT_MESSAGE);
+
+    expect(await dialog(page).boundingBox()).toEqual(resting);
+  });
+});
+
 // Only the dialog is audited, so an issue elsewhere on the page cannot fail this
 // ticket. #145 runs axe over the whole app and reuses this dependency.
 test.describe("note editor dialog: accessibility", () => {
@@ -583,6 +710,18 @@ test.describe("note editor dialog: accessibility", () => {
     await titleField(page).fill("");
     await bodyField(page).fill("");
     await expect(status(page)).toHaveText("A note needs a title or text.");
+    await settled(page);
+
+    expect((await auditDialog(page)).violations).toEqual([]);
+  });
+
+  test("axe finds no violations in the changed-elsewhere state either", async ({
+    page,
+  }) => {
+    const { title, id } = await openNote(page, "axe conflict");
+    await saveInAnotherTab(page, id, `${title} from the other tab`);
+    await titleField(page).fill(`${title} mine`);
+    await expect(status(page)).toHaveText(CONFLICT_MESSAGE);
     await settled(page);
 
     expect((await auditDialog(page)).violations).toEqual([]);

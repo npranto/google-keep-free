@@ -12,6 +12,10 @@ const FAILED: Awaited<ReturnType<Save>> = {
   ok: false,
   error: { kind: "not_found", message: "This note could not be saved" },
 };
+const CONFLICT: Awaited<ReturnType<Save>> = {
+  ok: false,
+  error: { kind: "conflict", message: "This note changed elsewhere" },
+};
 const EMPTY = { title: "", body: "" };
 
 // Testing Library only cleans up on its own when afterEach is a global, and
@@ -473,5 +477,87 @@ describe("useAutosave", () => {
     await act(async () => finish());
     await act(async () => vi.advanceTimersByTime(5000));
     expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  // Journey 10. The note changed in another tab, so every later save would be
+  // rejected too. The editor stops sending, and Reload (a fresh editor) is the
+  // only way back.
+  describe("when the note changed elsewhere (a conflict)", () => {
+    async function conflictedEditor() {
+      const save = vi.fn<Save>().mockResolvedValue(CONFLICT);
+      const editor = mount(save);
+      editor.rerender({ values: { title: "A", body: "" }, save });
+      await act(async () => vi.advanceTimersByTime(1000));
+      return { save, ...editor };
+    }
+
+    it("shows the conflict and sends nothing more, however a later edit arrives", async () => {
+      const { save, result, rerender } = await conflictedEditor();
+      expect(result.current.status).toBe("conflict");
+      expect(save).toHaveBeenCalledTimes(1);
+
+      // Typing and its timer, a flush (blur and the dialog's close), and a
+      // hidden tab all find the editor shut.
+      rerender({ values: { title: "AB", body: "" }, save });
+      await act(async () => vi.advanceTimersByTime(5000));
+      await act(async () => result.current.flush());
+      act(() => changeTab("hidden"));
+
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(result.current.status).toBe("conflict");
+    });
+
+    it("sends nothing when it unmounts", async () => {
+      const { save, rerender, unmount } = await conflictedEditor();
+
+      rerender({ values: { title: "AB", body: "" }, save });
+      unmount();
+      await act(async () => vi.advanceTimersByTime(5000));
+
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+
+    it("drops the one more save that was waiting when the running save conflicts", async () => {
+      let answer!: (result: typeof CONFLICT) => void;
+      const save = vi
+        .fn<Save>()
+        .mockImplementationOnce(
+          () => new Promise((resolve) => (answer = resolve)),
+        )
+        .mockResolvedValue(SAVED);
+      const { result, rerender } = mount(save);
+
+      rerender({ values: { title: "A", body: "" }, save });
+      await act(async () => vi.advanceTimersByTime(1000));
+      rerender({ values: { title: "AB", body: "" }, save });
+      await act(async () => vi.advanceTimersByTime(1000));
+
+      await act(async () => answer(CONFLICT));
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(result.current.status).toBe("conflict");
+    });
+
+    it("lets a close through: flush() is true, also for a caller waiting on the save that conflicted", async () => {
+      let answer!: (result: typeof CONFLICT) => void;
+      const save = vi.fn<Save>(
+        () => new Promise((resolve) => (answer = resolve)),
+      );
+      const { result, rerender } = mount(save);
+
+      rerender({ values: { title: "A", body: "" }, save });
+      await act(async () => vi.advanceTimersByTime(1000));
+      let closing: boolean | undefined;
+      const waiting = result.current.flush().then((kept) => (closing = kept));
+
+      await act(async () => answer(CONFLICT));
+      await act(async () => {
+        await waiting;
+      });
+      expect(closing).toBe(true);
+
+      await act(async () => {
+        expect(await result.current.flush()).toBe(true);
+      });
+    });
   });
 });

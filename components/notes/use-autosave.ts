@@ -27,18 +27,25 @@ import type { ActionResult } from "@/lib/shared/result";
  *  7. Opens a note and closes it untouched, or types a change and undoes it
  *     Nothing is saved, because the text matches what the server already has.
  *     (Every save bumps the note's version, so a pointless save is not free.)
- *  8. A save fails (network down, rejected, or the note changed elsewhere)
+ *  8. A save fails (network down, or the server rejects it)
  *     The status becomes "error" and the text stays unsaved. Nothing retries by
  *     itself: the next edit or flush sends it again. Undoing back to the saved
  *     text clears the error, because nothing is unsaved any more.
  *  9. Closes the editor while a save is still on its way
  *     The save still finishes and counts, but there is no screen left to show
  *     "Saved" on, so the status is not touched and no timer starts.
+ * 10. A save finds the note changed elsewhere (a "conflict")
+ *     The status becomes "conflict" and stays there: every later save would be
+ *     rejected too, so nothing is sent again, whether it comes from typing, a
+ *     flush, a hidden tab or unmounting. A save waiting its turn is dropped.
+ *     The typed text is not kept: the only ways out are a fresh editor
+ *     (Reload) or closing, and both discard it. flush() answers true, because
+ *     nothing is held back.
  */
 
 // What the editor shows beside the note: nothing, "Saving...", "Saved" for a
-// moment, or an error message.
-export type AutosaveStatus = "idle" | "saving" | "saved" | "error";
+// moment, an error message, or the note-changed-elsewhere warning.
+export type AutosaveStatus = "idle" | "saving" | "saved" | "error" | "conflict";
 
 export type AutosaveValues = { title: string; body: string };
 
@@ -55,26 +62,30 @@ const SAVED_MESSAGE_SHOWN_MS = 2000;
 const areSameValues = (a: AutosaveValues, b: AutosaveValues) =>
   a.title === b.title && a.body === b.body;
 
-// True when the save was accepted. A save that throws failed just like one that
-// returns { ok: false } (journey 8), including when it throws before it returns
-// a promise. That must not leave saveIsRunning stuck on or escape into a timer.
+// How a save ended: accepted, rejected because the note changed elsewhere
+// (journey 10), or failed. A save that throws failed just like one that returns
+// { ok: false } (journey 8), including when it throws before it returns a
+// promise. That must not leave saveIsRunning stuck on or escape into a timer.
 async function attemptSave(
   save: AutosaveOptions["save"],
   values: AutosaveValues,
-) {
+): Promise<"kept" | "conflict" | "failed"> {
   try {
-    return (await save(values)).ok;
+    const result = await save(values);
+    if (result.ok) return "kept";
+    return result.error.kind === "conflict" ? "conflict" : "failed";
   } catch {
-    return false;
+    return "failed";
   }
 }
 
 export function useAutosave(options: AutosaveOptions): {
   status: AutosaveStatus;
   // Saves the newest text now. The promise says whether it is kept: true when it
-  // is saved, or there was nothing to save, false when the save failed. It
-  // settles after the one more save of journey 6, never rejects, and a caller
-  // that does not need the answer can ignore it.
+  // is saved, or there was nothing to save, or the note changed elsewhere
+  // (journey 10: nothing is held back, so a close may go ahead), false when the
+  // save failed. It settles after the one more save of journey 6, never
+  // rejects, and a caller that does not need the answer can ignore it.
   flush: () => Promise<boolean>;
 } {
   const { values } = options;
@@ -104,6 +115,11 @@ export function useAutosave(options: AutosaveOptions): {
   const saveIsRunning = useRef(false);
   const needsAnotherSave = useRef(false);
 
+  // Journey 10: set once a save finds the note changed elsewhere, and never
+  // cleared. A fresh editor (Reload) starts with a fresh hook, so there is no
+  // way back inside this one, and every route to a save is shut at saveOnce.
+  const hasConflict = useRef(false);
+
   // Callers of flush() who are waiting to hear whether the newest text is kept.
   // They are all answered at once, when a round of saving ends with nothing
   // more to send.
@@ -130,6 +146,13 @@ export function useAutosave(options: AutosaveOptions): {
     // Journey 3: the wait is no longer needed, so the same edit is not sent twice.
     clearTimeout(typingPauseTimer.current);
 
+    // Journey 10: the note changed elsewhere, so nothing more is sent. The text
+    // is not kept, which the caller may treat as "nothing is held back".
+    if (hasConflict.current) {
+      settle(true);
+      return;
+    }
+
     // Journey 6: a save is running, so ask for one more afterward and stop.
     if (saveIsRunning.current) {
       needsAnotherSave.current = true;
@@ -152,16 +175,24 @@ export function useAutosave(options: AutosaveOptions): {
 
     // Journey 8: a failed save leaves the text unsaved, and nothing retries on
     // its own. The next edit or flush sends it again.
+    // Journey 10: a conflict ends saving for good, and the one more save of
+    // journey 6, if one is waiting, finds the gate shut and is dropped.
     let kept = false;
     attemptSave(save, valuesToSave)
-      .then((succeeded) => {
-        kept = succeeded;
-        if (succeeded) lastSavedValues.current = valuesToSave;
+      .then((outcome) => {
+        // A conflict answers true as well: nothing is held back.
+        kept = outcome !== "failed";
+        if (outcome === "kept") lastSavedValues.current = valuesToSave;
+        if (outcome === "conflict") hasConflict.current = true;
 
         // Journey 9: the editor is gone, so there is nothing to update.
         if (!isMounted.current) return;
 
-        if (!succeeded) {
+        if (outcome === "conflict") {
+          setStatus("conflict");
+          return;
+        }
+        if (outcome === "failed") {
           setStatus("error");
           return;
         }

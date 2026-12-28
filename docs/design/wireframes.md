@@ -87,12 +87,14 @@ are always visible (no hover on touch).
         ┌───────────────────────────────────────────────┐
         │  Title                                    ×    │
         │  ...body...                                     │
-        │  ⚠️  This note changed elsewhere.               │
-        │      [ Reload ]                                 │
         │  ─────────────────────────────────────────────  │
-        │  📌 🎨 🏷️ 📥 🗑️                                │
+        │  📌 🎨 🏷️ 📥 🗑️    ⚠ Changed elsewhere [Reload]│
         └───────────────────────────────────────────────┘
 ```
+
+The message takes the toolbar's status slot, in the same row, so the dialog does
+not change size. It is shortened here to fit the sketch: the real text is "This
+note changed elsewhere. Reload to see the latest version." (ui-spec section 16).
 
 **Read-only (Trashed note):**
 

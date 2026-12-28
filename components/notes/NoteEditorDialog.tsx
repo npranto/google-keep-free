@@ -33,6 +33,15 @@ function OpenNote({ id }: { id: string }) {
     if (state.status === "not_found") router.refresh();
   }, [state.status, router]);
 
+  // The way out of a conflict (the Note changed in another tab). Fetching the
+  // Note again takes the form away and mounts a fresh one with the server's
+  // text, dropping what was typed since. The grid behind is refreshed too, so
+  // its card stops showing the old text.
+  const reload = useCallback(() => {
+    retry();
+    router.refresh();
+  }, [retry, router]);
+
   // The form hands over its flush once it has mounted. While the Note loads, or
   // when it could not load, there is nothing to flush and nothing to lose.
   const flushRef = useRef<(() => Promise<boolean>) | null>(null);
@@ -81,6 +90,7 @@ function OpenNote({ id }: { id: string }) {
             key={state.note.id}
             note={state.note}
             registerFlush={registerFlush}
+            onReload={reload}
           />
         )}
         {state.status === "not_found" && (

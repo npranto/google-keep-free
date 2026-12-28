@@ -13,7 +13,10 @@ const ID = "0b6f8f64-6d4e-4d7a-9a0e-3f6f7a1f2a11";
 const NOTE = { id: ID, title: "Groceries", body: "Milk", version: 3 };
 
 const saved = (version: number) => ({ ok: true, data: { id: ID, version } });
-const failed = (kind: "validation" | "not_found", message: string) => ({
+const failed = (
+  kind: "validation" | "not_found" | "conflict",
+  message: string,
+) => ({
   ok: false,
   error: { kind, message },
 });
@@ -29,12 +32,18 @@ function mount(note = NOTE) {
   const registerFlush = vi.fn<(flush: () => Promise<boolean>) => () => void>(
     () => vi.fn(),
   );
+  const onReload = vi.fn();
   const view = render(
-    <NoteEditorForm note={note} registerFlush={registerFlush} />,
+    <NoteEditorForm
+      note={note}
+      registerFlush={registerFlush}
+      onReload={onReload}
+    />,
   );
   return {
     ...view,
     registerFlush,
+    onReload,
     title: view.getByLabelText("Title") as HTMLInputElement,
     body: view.getByLabelText("Note") as HTMLTextAreaElement,
     status: () => view.getByRole("status"),
@@ -164,6 +173,22 @@ describe("NoteEditorForm", () => {
       expect(document.activeElement).toBe(other);
       other.remove();
     });
+
+    // After Reload the form is replaced while focus was on its Reload button.
+    // The dialog catches the focus that button leaves behind, so it rests on the
+    // dialog's own box, which is no choice of the Owner's.
+    it("goes to the title when focus has fallen back to the dialog itself", () => {
+      const dialog = document.createElement("div");
+      dialog.setAttribute("data-slot", "dialog-content");
+      dialog.tabIndex = -1;
+      document.body.append(dialog);
+      dialog.focus();
+
+      const { title } = mount();
+
+      expect(document.activeElement).toBe(title);
+      dialog.remove();
+    });
   });
 
   describe("when a save does not go through", () => {
@@ -182,16 +207,17 @@ describe("NoteEditorForm", () => {
       expect(title.value).toBe("");
     });
 
-    it("says the Note may have been changed or deleted elsewhere when it is not found", async () => {
+    it("says the Note was deleted elsewhere when it is not found, and still offers Try again", async () => {
       updateNote.mockResolvedValue(failed("not_found", "raw server text"));
-      const { title, status } = mount();
+      const { title, status, getByRole } = mount();
 
       type(title, "Groceries list");
       await act(async () => vi.advanceTimersByTime(1000));
 
       expect(status().textContent).toBe(
-        "This note could not be saved. It may have been changed or deleted elsewhere.",
+        "This note could not be saved. It was deleted elsewhere.",
       );
+      getByRole("button", { name: "Try again" });
     });
 
     it.each([
@@ -228,6 +254,62 @@ describe("NoteEditorForm", () => {
         expect.objectContaining({ title: "Groceries list", version: 3 }),
       );
       expect(status().textContent).toBe("Saved");
+    });
+  });
+
+  // The Note changed in another tab: the save is rejected, autosave stops for
+  // good, and Reload is the way out. It is not a toast, and not the error state.
+  describe("when the note changed elsewhere", () => {
+    async function conflicted() {
+      updateNote.mockResolvedValue(failed("conflict", "raw server text"));
+      const editor = mount();
+      type(editor.title, "Groceries list");
+      await act(async () => vi.advanceTimersByTime(1000));
+      return editor;
+    }
+
+    it("shows its own message with a Reload button, not the error state", async () => {
+      const { status, getByRole, queryByRole } = await conflicted();
+
+      expect(status().textContent).toBe(
+        "This note changed elsewhere. Reload to see the latest version.",
+      );
+      getByRole("button", { name: "Reload" });
+      expect(queryByRole("button", { name: "Try again" })).toBeNull();
+      expect(queryByRole("alert")).toBeNull();
+    });
+
+    it("sends nothing more however the Owner keeps typing, and the fields stay editable", async () => {
+      const { title, body } = await conflicted();
+      expect(updateNote).toHaveBeenCalledTimes(1);
+
+      type(title, "Groceries list!");
+      type(body, "Milk and eggs");
+      fireEvent.blur(title);
+      await act(async () => vi.advanceTimersByTime(5000));
+
+      expect(updateNote).toHaveBeenCalledTimes(1);
+      expect(title.value).toBe("Groceries list!");
+      expect(body.value).toBe("Milk and eggs");
+      expect(title.readOnly).toBe(false);
+      expect(body.readOnly).toBe(false);
+    });
+
+    it("asks its frame to reload when Reload is clicked", async () => {
+      const { getByRole, onReload } = await conflicted();
+
+      await act(async () => getByRole("button", { name: "Reload" }).click());
+
+      expect(onReload).toHaveBeenCalledTimes(1);
+    });
+
+    it("tells the frame a close may go ahead, because the text is discarded", async () => {
+      const { registerFlush } = await conflicted();
+      const flush = registerFlush.mock.calls.at(-1)![0];
+
+      await act(async () => {
+        expect(await flush()).toBe(true);
+      });
     });
   });
 

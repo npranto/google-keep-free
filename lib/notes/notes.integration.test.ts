@@ -210,7 +210,7 @@ describe("updateNote", () => {
       version: note.version,
     });
 
-    expect(result).toMatchObject({ ok: false, error: { kind: "not_found" } });
+    expect(result).toMatchObject({ ok: false, error: { kind: "conflict" } });
     expect(await rowOf(note.id)).toMatchObject({
       title: "newer",
       version: note.version + 1,
@@ -229,7 +229,9 @@ describe("updateNote", () => {
 
     const winners = results.flatMap((r, i) => (r.ok ? [["a", "b"][i]] : []));
     expect(winners).toHaveLength(1);
-    expect(results.filter((r) => !r.ok)).toHaveLength(1);
+    const losers = results.filter((r) => !r.ok);
+    expect(losers).toHaveLength(1);
+    expect(losers[0]).toMatchObject({ ok: false, error: { kind: "conflict" } });
     expect(await rowOf(note.id)).toMatchObject({
       title: winners[0],
       version: note.version + 1,
@@ -289,6 +291,55 @@ describe("updateNote", () => {
     expect(await rowOf(note.id)).toMatchObject({
       title: "before",
       version: note.version,
+    });
+  });
+
+  // The conflict check must not become a way to learn that a Note exists: a
+  // stale-looking version against another Owner's Note, or a Trashed one, has to
+  // read exactly like a missing id.
+  it("does not report a conflict for another Owner's Note, even with a stale version", async () => {
+    const theirs = await seedNote({ ownerId: otherOwner });
+    await db.update(notes).set({ version: 2 }).where(eq(notes.id, theirs.id));
+
+    const foreign = await updateNote({
+      id: theirs.id,
+      title: "hijacked",
+      body: "",
+      version: 1,
+    });
+    const missing = await updateNote({
+      id: randomUUID(),
+      title: "nothing",
+      body: "",
+      version: 1,
+    });
+
+    expect(foreign).toEqual(missing);
+    expect(foreign).toMatchObject({ ok: false, error: { kind: "not_found" } });
+  });
+
+  it("does not report a conflict for a Trashed Note, even with a stale version", async () => {
+    const note = await seedNote({ state: "trashed", trashedAt: new Date() });
+    await db.update(notes).set({ version: 2 }).where(eq(notes.id, note.id));
+
+    const result = await updateNote({
+      id: note.id,
+      title: "edited in the trash",
+      body: "",
+      version: 1,
+    });
+    const missing = await updateNote({
+      id: randomUUID(),
+      title: "nothing",
+      body: "",
+      version: 1,
+    });
+
+    expect(result).toEqual(missing);
+    expect(result).toMatchObject({ ok: false, error: { kind: "not_found" } });
+    expect(await rowOf(note.id)).toMatchObject({
+      title: "before",
+      version: 2,
     });
   });
 
