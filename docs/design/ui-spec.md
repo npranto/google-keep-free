@@ -112,7 +112,7 @@ AppShell
       EditorToolbar
         ColorPickerPopover
         LabelPickerPopover
-      AutosaveStatus / ConflictBanner
+      AutosaveStatus (includes the conflict message and Reload)
     EditLabelsDialog
     ConfirmDeleteDialog (AlertDialog, reused for delete-forever/empty-trash/delete-label)
     Toaster (global, for error/failure toasts)
@@ -318,25 +318,35 @@ illustration artwork), reused with per-view copy:
   - both title and body blank: "A note needs a title or text." (checked in the
     editor, with the same rule as the server, so no request is made);
   - the save finds no such Note (`not_found`): "This note could not be saved. It
-    may have been changed or deleted elsewhere.";
+    was deleted elsewhere.";
   - anything else, including a thrown error or a validation message the dialog did
     not write: "Couldn't save your changes."
   - Nothing retries by itself. The text stays exactly as typed.
   - Closing is held while the last save has failed (Section 7), so the error is
-    never left behind on a closed dialog. Until ticket 04's "Reload" exists, a
-    save that can never succeed (a Note changed in another tab) leaves the dialog
-    open; the browser's Back is the only way out, and it drops the unsaved edit.
+    never left behind on a closed dialog. A Note changed in another tab is not an
+    error: it has its own conflict state, below, and does not hold the close.
+    Ticket 07 inherits the same trap for a Note deleted or trashed elsewhere (a
+    save that can never succeed), which cannot happen until Trash exists.
 - **Conflict state** (`updateNote` returns a version conflict): the status
-  text is replaced by a persistent inline warning banner (`warning` semantic
-  token) above the toolbar: "This note changed elsewhere. Reload to see the
-  latest version." with a "Reload" button.
+  text is replaced, in the same toolbar slot and row, by a triangle icon and the
+  text "This note changed elsewhere. Reload to see the latest version." in the
+  `warning` semantic token, with an outline "Reload" button. The row is no taller
+  than for any other status, so the dialog does not change size or position. The
+  text is in the same polite `aria-live` region as the other statuses, focus is
+  never moved to it, and it is not a toast.
   - Non-blocking: the owner can keep typing/reading; nothing is locked.
-  - Further autosave attempts are suspended until "Reload" is clicked.
-  - "Reload" re-fetches the server version and replaces the editor's
-    content, discarding local unsaved edits (no merge UI for MVP).
-  - Closing the dialog while conflicted also discards local edits (same as
-    Reload) - this is an accepted, explicit MVP limitation, not a silent
-    edge case.
+  - Further autosave attempts are suspended for good (typing, blur, tab hidden,
+    unmount): the editor never leaves this state. The way out is "Reload" or
+    closing.
+  - "Reload" fetches the Note again and mounts a fresh editor with the server's
+    text, discarding local unsaved edits (no merge UI for MVP). It also refreshes
+    the grid behind the dialog, so its card stops showing the old text. It does
+    not reload the browser page.
+  - Closing the dialog while conflicted closes at once and also discards local
+    edits (same as Reload) - this is an accepted, explicit MVP limitation, not a
+    silent edge case.
+  - The Owner only finds out when their own save is rejected. There is no
+    re-check when the tab regains focus, and no live updates.
 
 ## 17. Accessibility behavior
 
@@ -415,7 +425,7 @@ separate fill color.
 **Semantic colors**: shadcn's default variable set (`primary`, `secondary`,
 `muted`, `accent`, `destructive`, `border`, `input`, `ring`, etc.) plus one
 addition - a `warning` token (amber family, AA-verified in both light and
-dark) for the conflict banner, since shadcn has no default warning color.
+dark) for the conflict message, since shadcn has no default warning color.
 
 **Note color palette** (fixed, ~stored as a Postgres enum per
 `data-model.md`) - 10 named colors plus `default`, each with a verified

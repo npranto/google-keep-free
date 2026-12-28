@@ -24,8 +24,7 @@ import type { ActionResult } from "@/lib/shared/result";
 // What the status says when a save does not go through. The server's own
 // message is never shown: it can be raw validation text.
 const BLANK_NOTE = "A note needs a title or text.";
-const NOT_FOUND =
-  "This note could not be saved. It may have been changed or deleted elsewhere.";
+const NOT_FOUND = "This note could not be saved. It was deleted elsewhere.";
 const SAVE_FAILED = "Couldn't save your changes.";
 
 type Props = {
@@ -33,13 +32,16 @@ type Props = {
   // Hands the frame this form's flush, so the frame can hold a close until the
   // last edit is kept. Returns the way to take it back.
   registerFlush: (flush: () => Promise<boolean>) => () => void;
+  // Asks the frame to fetch the Note again, which mounts a fresh form. It is
+  // the way out of a conflict, and it discards what was typed since.
+  onReload: () => void;
 };
 
 // The two fields, their autosave and the toolbar. It mounts only once the whole
 // Note has loaded, because useAutosave takes its "last saved" text from what it
 // mounts with: mounting on less could let a later save overwrite the real body.
 // It never reads the Note's state, so Active and Archived Notes edit the same.
-export function NoteEditorForm({ note, registerFlush }: Props) {
+export function NoteEditorForm({ note, registerFlush, onReload }: Props) {
   const [title, setTitle] = useState(note.title);
   const [body, setBody] = useState(note.body);
   const [errorMessage, setErrorMessage] = useState(SAVE_FAILED);
@@ -87,11 +89,19 @@ export function NoteEditorForm({ note, registerFlush }: Props) {
   useEffect(() => registerFlush(flush), [registerFlush, flush]);
 
   // Focus starts on the dialog's Close button while the Note loads. Moving it to
-  // the title is only right if the Owner has not already moved it.
+  // the title is only right if the Owner has not already moved it. After Reload
+  // the form is replaced while focus was on its own Reload button, and the dialog
+  // catches that focus on its own box: that is nowhere the Owner chose either.
+  // Both boxes are found by the data-slot names set in components/ui/dialog.tsx,
+  // and the E2E test "Reload shows the other tab's version" fails if they drift.
   useEffect(() => {
     const active = document.activeElement;
     const nowhere = !active || active === document.body;
-    if (nowhere || active.closest("[data-slot='dialog-close']")) {
+    if (
+      nowhere ||
+      active.closest("[data-slot='dialog-close']") ||
+      active.matches("[data-slot='dialog-content']")
+    ) {
       const field = titleField.current;
       field?.focus();
       field?.setSelectionRange(field.value.length, field.value.length);
@@ -145,6 +155,7 @@ export function NoteEditorForm({ note, registerFlush }: Props) {
         status={status}
         errorMessage={errorMessage}
         onRetry={() => void flush()}
+        onReload={onReload}
       />
     </div>
   );

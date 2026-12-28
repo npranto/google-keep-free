@@ -30,7 +30,9 @@ function DialogOverlay({
 
 // Portals to the body with its own overlay, so it sits above the app shell.
 // Radix traps focus inside it, closes it on Escape and names it from the
-// DialogTitle. The close button is part of the frame.
+// DialogTitle. The close button is part of the frame. NoteEditorForm's focus
+// effect finds where focus is by the data-slot names "dialog-content" and
+// "dialog-close" below, so renaming either means changing that effect too.
 function DialogContent({
   className,
   children,

@@ -106,8 +106,9 @@ UI: owner types in the open note editor
   → serialized: only one save runs at a time; an edit or flush that arrives meanwhile sets
     needsAnotherSave, and ONE more save sends the newest text when the running one ends
   → nothing is saved when the text equals what the server last accepted
-→ flush() returns a promise: true when the newest text is kept (or nothing was unsaved), false when
-  the save failed; it never rejects and waits for the one queued follow-up save
+→ flush() returns a promise: true when the newest text is kept (or nothing was unsaved, or the note
+  changed elsewhere so nothing is held back), false when the save failed; it never rejects and waits
+  for the one queued follow-up save
 → components/notes/NoteEditorForm.tsx: the save closure
   → both fields blank (hasContent in validation.ts, the server's own rule) → no request, status "error"
   → otherwise calls updateNote({ id, title, body, version }) Server Action, with the version from the
@@ -119,13 +120,19 @@ UI: owner types in the open note editor
   → database: UPDATE notes SET title=?, body=?, version=version+1, updated_at=now()
               WHERE id=? AND owner_id=? AND version=? AND state <> 'trashed'
               RETURNING id, version
-  → zero rows returned → kind "not_found" (03.01: every zero-row case, including a stale version)
-    → ticket 04 adds a follow-up SELECT to disambiguate stale-version vs not-found/not-yours
-→ revalidatePath("/")
+  → zero rows returned → one follow-up SELECT id FROM notes WHERE id=? AND owner_id=?
+                          AND state <> 'trashed' (the same "editable Note" predicate, from one helper)
+    → a row → kind "conflict" (the Note is the Owner's and live, so only the version was stale)
+    → no row → kind "not_found" (missing id, another Owner's Note, or a Trashed Note: all alike)
+→ revalidatePath("/") (on success only)
 → response: ActionResult<{ id, version }>
   → ok: true → UI sets status "saved" and keeps the returned version for the next save
-  → ok: false, kind: "conflict" (ticket 04) → UI sets status "conflict", shows non-blocking
-    "changed elsewhere, reload" banner, stops further autosaves until reload
+  → ok: false, kind: "conflict" → useAutosave latches status "conflict": the toolbar shows the
+    non-blocking "changed elsewhere" message with a Reload button, and nothing more is sent (typing,
+    blur, tab hidden, unmount; a queued follow-up save is dropped). Fields stay editable.
+    → Reload: NoteEditorDialog calls useNote's retry and router.refresh() → the form is replaced by a
+      fresh one with the server's text and version, so the latch is gone; local text is discarded
+    → closing while conflicted: flush() answers true, the dialog closes at once, local text is discarded
   → ok: false, any other kind → status "error"; the closure picks one of three authored messages
     (see ui-spec section 16), so a raw server message never reaches the screen
 → UI: "Saving... / Saved" accessible live-region status updates throughout

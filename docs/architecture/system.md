@@ -197,14 +197,22 @@ the Server Action, which stays a plain "save this version of this note" call reu
 by any future manual-save path. Flush is triggered directly (bypassing the debounce
 timer) on blur, editor close, `visibilitychange`, and unmount. A save that fails
 (returned or thrown) sets the `error` status and leaves the text unsaved: the next
-edit or flush sends it again, and nothing retries on a timer.
+edit or flush sends it again, and nothing retries on a timer. A save that finds the
+note changed elsewhere (`conflict`) is different: the hook latches that status for good,
+because every later save would be rejected too. Nothing more is sent, whatever triggers
+it (a queued follow-up save is dropped), and the only ways out are Reload (a fresh fetch
+and a fresh editor) and closing, which both discard the unsaved text. The owner only
+finds out when their own save is rejected; there is no re-check on focus and no polling.
 
 ## Optimistic concurrency
 
 Every note carries an integer `version` column. `updateNote` performs a single atomic
 `UPDATE ... WHERE id = ? AND ownerId = ? AND version = ? AND state <> 'trashed' RETURNING id, version`; zero rows
 returned means a stale write, and a cheap follow-up read disambiguates "stale
-version" from "not found/not yours" to return an accurate `ActionResult` error kind.
+version" (`conflict`) from "not found/not yours/trashed" (`not_found`). The write and
+the read share one private "editable by this Owner" predicate (`editableBy` in
+`lib/notes/actions.ts`), so the read can never answer for a Note the write could not
+touch: `conflict` never reveals that another Owner's or a Trashed Note exists.
 No pessimistic locking, no separate lock table — the `WHERE` clause is the entire
 mechanism.
 

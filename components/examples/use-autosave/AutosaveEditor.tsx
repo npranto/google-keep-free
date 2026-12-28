@@ -18,6 +18,7 @@ const STATUS_TEXT: Record<AutosaveStatus, string> = {
   saving: "Saving...",
   saved: "Saved",
   error: "Could not save",
+  conflict: "Changed elsewhere",
 };
 
 type Props = {
