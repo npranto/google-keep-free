@@ -8,7 +8,11 @@ import { db } from "@/lib/db";
 import { notes } from "@/lib/db/schema";
 import type { ActionResult } from "@/lib/shared/result";
 
-import { createNoteSchema, updateNoteSchema } from "./validation";
+import {
+  createNoteSchema,
+  pinNoteSchema,
+  updateNoteSchema,
+} from "./validation";
 
 export async function createNote(
   input: unknown,
@@ -98,6 +102,53 @@ export async function updateNote(
     return {
       ok: false,
       error: { kind: "not_found", message: "This note could not be saved" },
+    };
+  }
+
+  revalidatePath("/");
+  return { ok: true, data: note };
+}
+
+// Sets whether an Active Note is pinned to the value asked for. It sets, never
+// flips, so a retry or a double click ends in the same state. Pinning only
+// applies to an Active Note the Owner owns (CONTEXT.md), and that is part of the
+// one statement. Zero rows therefore means a missing id, another Owner's Note or
+// a Note that is not Active, and all three are answered the same on purpose, so
+// the answer reveals nothing about which. No `version` check: a toggle does not
+// race with edits to the text. updated_at is bumped, so the Note sorts first
+// within its group (a repeat of the same call bumps it again).
+export async function pinNote(
+  input: unknown,
+): Promise<ActionResult<{ id: string; pinned: boolean }>> {
+  const parsed = pinNoteSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: { kind: "validation", message: parsed.error.issues[0].message },
+    };
+  }
+
+  // The Owner comes from the session, never from the input (ADR 0002).
+  // getOwnerId redirects by throwing, so it must not be wrapped in a try/catch.
+  const ownerId = await getOwnerId();
+  const { id, pinned } = parsed.data;
+
+  const [note] = await db
+    .update(notes)
+    .set({ pinned, updatedAt: sql`now()` })
+    .where(
+      and(
+        eq(notes.id, id),
+        eq(notes.ownerId, ownerId),
+        eq(notes.state, "active"),
+      ),
+    )
+    .returning({ id: notes.id, pinned: notes.pinned });
+
+  if (!note) {
+    return {
+      ok: false,
+      error: { kind: "not_found", message: "This note could not be pinned" },
     };
   }
 

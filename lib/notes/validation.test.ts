@@ -5,6 +5,7 @@ import {
   TITLE_MAX,
   createNoteSchema,
   hasContent,
+  pinNoteSchema,
   updateNoteSchema,
 } from "./validation";
 
@@ -187,6 +188,32 @@ describe("updateNoteSchema", () => {
 
   it("drops a client-supplied ownerId", () => {
     const result = updateNoteSchema.parse({ ...valid, ownerId: "victim" });
+    expect(result).not.toHaveProperty("ownerId");
+  });
+});
+
+describe("pinNoteSchema", () => {
+  const id = "0b0b8c1e-5f7a-4b1e-9a55-1c2d3e4f5a6b";
+
+  it.each([true, false])("accepts an id and pinned: %s", (pinned) => {
+    expect(pinNoteSchema.parse({ id, pinned })).toEqual({ id, pinned });
+  });
+
+  it.each([
+    ["no input", {}],
+    ["no id", { pinned: true }],
+    ["an id that is not a uuid", { id: "not-a-uuid", pinned: true }],
+    // The value is asked for, never flipped, so it must be given and be a boolean.
+    ["no pinned value", { id }],
+    ["pinned as a string", { id, pinned: "true" }],
+    ["pinned as a number", { id, pinned: 1 }],
+    ["pinned as null", { id, pinned: null }],
+  ])("rejects %s", (_name, input) => {
+    expect(pinNoteSchema.safeParse(input).success).toBe(false);
+  });
+
+  it("drops a client-supplied ownerId", () => {
+    const result = pinNoteSchema.parse({ id, pinned: true, ownerId: "victim" });
     expect(result).not.toHaveProperty("ownerId");
   });
 });
