@@ -42,5 +42,13 @@ export const updateNoteSchema = z
   })
   .refine(hasContent, needsContent);
 
+// Pinning asks for a value, never a flip: `pinned` is required and must be a
+// boolean, so a call that leaves it out or sends "true" fails instead of
+// guessing. A repeat of the same call then ends in the same state.
+export const pinNoteSchema = z.object({
+  id: z.uuid(),
+  pinned: z.boolean(),
+});
+
 export type CreateNoteInput = z.infer<typeof createNoteSchema>;
 export type UpdateNoteInput = z.infer<typeof updateNoteSchema>;

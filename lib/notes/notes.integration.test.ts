@@ -17,7 +17,7 @@ vi.mock("next/cache", () => ({ revalidatePath: revalidatePathMock }));
 import { db } from "@/lib/db";
 import { notes } from "@/lib/db/schema";
 
-import { createNote, updateNote } from "./actions";
+import { createNote, pinNote, updateNote } from "./actions";
 import { getActiveNotes } from "./queries";
 import { BODY_MAX, TITLE_MAX } from "./validation";
 
@@ -410,6 +410,157 @@ describe("updateNote", () => {
       version: note.version,
     });
     expect(revalidatePathMock).toHaveBeenCalledWith("/");
+  });
+});
+
+describe("pinNote", () => {
+  // Seeds with a fixed old timestamp so a bumped updated_at is unmistakable.
+  const seedNote = async (values: Partial<typeof notes.$inferInsert> = {}) => {
+    const [row] = await db
+      .insert(notes)
+      .values({
+        ownerId: testOwner,
+        title: "pin me",
+        body: "pin me body",
+        updatedAt: new Date("2026-01-01"),
+        ...values,
+      })
+      .returning();
+    return row;
+  };
+  const rowOf = async (id: string) =>
+    (await db.select().from(notes).where(eq(notes.id, id)))[0];
+
+  it("pins an Active Note and returns its id and the new value", async () => {
+    const note = await seedNote();
+
+    const result = await pinNote({ id: note.id, pinned: true });
+
+    expect(result).toEqual({ ok: true, data: { id: note.id, pinned: true } });
+    expect((await rowOf(note.id)).pinned).toBe(true);
+  });
+
+  it("unpins a pinned Note", async () => {
+    const note = await seedNote({ pinned: true });
+
+    const result = await pinNote({ id: note.id, pinned: false });
+
+    expect(result).toEqual({ ok: true, data: { id: note.id, pinned: false } });
+    expect((await rowOf(note.id)).pinned).toBe(false);
+  });
+
+  it("ends in the requested state however many times the same call is sent", async () => {
+    const note = await seedNote();
+
+    expect((await pinNote({ id: note.id, pinned: true })).ok).toBe(true);
+    expect((await pinNote({ id: note.id, pinned: true })).ok).toBe(true);
+    expect((await rowOf(note.id)).pinned).toBe(true);
+
+    expect((await pinNote({ id: note.id, pinned: false })).ok).toBe(true);
+    expect((await pinNote({ id: note.id, pinned: false })).ok).toBe(true);
+    expect((await rowOf(note.id)).pinned).toBe(false);
+  });
+
+  it.each([true, false])(
+    "bumps updated_at when pinned is %s, and changes nothing but pinned and updated_at",
+    async (pinned) => {
+      // Version 7 and no version in the call: pinning never checks the version
+      // and never moves it.
+      const note = await seedNote({
+        pinned: !pinned,
+        version: 7,
+        color: "coral",
+      });
+
+      await pinNote({ id: note.id, pinned });
+
+      const row = await rowOf(note.id);
+      expect(row.updatedAt.getTime()).toBeGreaterThan(note.updatedAt.getTime());
+      expect(row).toMatchObject({
+        ownerId: testOwner,
+        title: "pin me",
+        body: "pin me body",
+        state: "active",
+        color: "coral",
+        version: 7,
+        createdAt: note.createdAt,
+        trashedAt: null,
+      });
+    },
+  );
+
+  it.each(["archived", "trashed"] as const)(
+    "rejects a Note that is %s with not_found and leaves it unchanged",
+    async (state) => {
+      const note = await seedNote({ state });
+
+      const result = await pinNote({ id: note.id, pinned: true });
+
+      expect(result).toMatchObject({
+        ok: false,
+        error: { kind: "not_found" },
+      });
+      expect(await rowOf(note.id)).toEqual(note);
+      expect(revalidatePathMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it("answers another Owner's Note exactly as it answers a missing id", async () => {
+    const theirs = await seedNote({ ownerId: otherOwner });
+
+    const foreign = await pinNote({ id: theirs.id, pinned: true });
+    const missing = await pinNote({ id: randomUUID(), pinned: true });
+
+    expect(foreign).toMatchObject({ ok: false, error: { kind: "not_found" } });
+    expect(foreign).toEqual(missing);
+    expect(await rowOf(theirs.id)).toEqual(theirs);
+  });
+
+  it("ignores an ownerId in the input, so it cannot pin for someone else", async () => {
+    const theirs = await seedNote({ ownerId: otherOwner });
+
+    const result = await pinNote({
+      id: theirs.id,
+      pinned: true,
+      ownerId: otherOwner,
+    });
+
+    expect(result).toMatchObject({ ok: false, error: { kind: "not_found" } });
+    expect(await rowOf(theirs.id)).toEqual(theirs);
+  });
+
+  it.each([
+    ["an id that is not a uuid", { id: "1", pinned: true }],
+    ["no pinned value", {}],
+    ["pinned as a string", { pinned: "true" }],
+  ])("rejects %s and writes nothing", async (_name, fields) => {
+    const note = await seedNote();
+
+    const result = await pinNote({ id: note.id, ...fields });
+
+    expect(result).toMatchObject({ ok: false, error: { kind: "validation" } });
+    expect(await rowOf(note.id)).toEqual(note);
+    expect(revalidatePathMock).not.toHaveBeenCalled();
+  });
+
+  it("revalidates the notes list after a pin, and not after a rejected one", async () => {
+    const note = await seedNote();
+
+    await pinNote({ id: randomUUID(), pinned: true });
+    expect(revalidatePathMock).not.toHaveBeenCalled();
+
+    await pinNote({ id: note.id, pinned: true });
+    expect(revalidatePathMock).toHaveBeenCalledWith("/");
+  });
+
+  it("lets the sign-in redirect through and changes nothing when there is no session", async () => {
+    const note = await seedNote();
+    getOwnerIdMock.mockRejectedValue(new Error("NEXT_REDIRECT"));
+
+    await expect(pinNote({ id: note.id, pinned: true })).rejects.toThrow(
+      "NEXT_REDIRECT",
+    );
+    expect(await rowOf(note.id)).toEqual(note);
   });
 });
 
