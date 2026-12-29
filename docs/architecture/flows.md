@@ -141,19 +141,35 @@ UI: owner types in the open note editor
 ## Pin / unpin
 
 ```
-UI: owner clicks the pin icon on a note card
+UI: owner clicks the pin icon on a note card (or the pin button in the editor toolbar)
 → useTransition wraps the call; useOptimistic immediately reflects the new pinned state
-→ Client Component calls pinNote(noteId) Server Action
-→ lib/notes/actions.ts: pinNote(noteId)
+  on the icon only (the card itself does not move yet)
+→ Client Component calls pinNote({ id, pinned }) Server Action, where `pinned` is the
+  value the owner asked for, never "flip whatever is stored"
+→ lib/notes/actions.ts: pinNote({ id, pinned })
+  → Zod parse (id is a uuid, pinned is a boolean)
   → getOwnerId()
-  → database: UPDATE notes SET pinned = NOT pinned, updated_at = now()
-              WHERE id=? AND owner_id=? AND state='active' RETURNING *
-    (state='active' guard: pinning is only valid on Active notes)
+  → database: UPDATE notes SET pinned = ?, updated_at = now()
+              WHERE id=? AND owner_id=? AND state='active' RETURNING id, pinned
+    (state='active' guard: pinning is only valid on Active notes; no `version` check)
+    (setting the value, not flipping it, makes a retry or a double-click harmless)
+  → zero rows (missing, not yours, or not Active) → { ok: false, kind: "not_found" },
+    one answer for all three, no follow-up read
 → revalidatePath("/")
-→ response: ActionResult<Note>
-  → ok: false → optimistic update rolls back via re-render with server-confirmed state; toast shown
-→ UI: note re-sorts to top of grid (pinned-first ordering) on next render
+→ response: ActionResult<{ id, pinned }>
+  → ok: false → the transition ends, the optimistic value drops back to the server's
+    props (no hand-written rollback); toast "Couldn't update note - please try again."
+→ UI: the page re-renders from the server: the note is at the front of its group
+  (`updated_at` was bumped, so it sorts first within its group) and NoteGrid shows
+  the PINNED header and a plain divider when at least one note is pinned
+→ focus: put back on that note's pin button after the move (the button keeps one fixed label,
+  "Pin note", and `aria-pressed` carries the state)
 ```
+
+The grid stays a server component: the icon flips at once, the card moves when the server
+replies. In the editor dialog the same action runs with local optimistic state; the grid behind
+refreshes through the same `revalidatePath`. `GET /api/notes/[id]` returns `pinned` so the
+button starts in the right state; it does not return `state` yet (ticket 06 adds it).
 
 ## Archive
 

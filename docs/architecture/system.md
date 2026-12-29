@@ -15,7 +15,7 @@ rather than by a network boundary:
 - **Reads**: Server Components query Postgres directly via Drizzle during render.
 - **Writes**: Server Actions, one per operation, invoked from Client Components.
 - **`/api/*` route handlers only where a Server Action does not fit**, and there are
-  two. `GET /api/notes/[id]` returns one Note in full (title, body, version) when the
+  two. `GET /api/notes/[id]` returns one Note in full (title, body, version, pinned) when the
   editor dialog opens, fetched from the client once it reads `?note=<id>` (see Routing):
   a grid card carries only a 500-character preview, the read depends on a click or a
   link so no Server Component can render it ahead of time, and Server Actions run
@@ -189,6 +189,18 @@ One Server Action per operation (`archiveNote`, `trashNote`, `restoreNote`,
 (for state transitions) delegates to the pure `transition()` function → executes one
 atomically-scoped SQL statement → revalidates → returns an `ActionResult<T>`.
 
+Toggle actions set a value; they do not flip one. `pinNote({ id, pinned })` writes the
+`pinned` the caller asked for (and bumps `updated_at`, like archive and trash), so a
+retry or a double-click ends in the same state. Its statement is guarded by
+`state = 'active'` and the Owner, and zero rows is one `not_found` answer for a missing
+Note, another Owner's Note and a non-Active Note alike.
+
+`NoteGrid` owns the pinned grouping: with its `grouped` setting on (the Active view,
+and the Label view later) it renders a "PINNED" header, the pinned Notes, a plain
+divider and the rest, and with no pinned Note it renders one flat grid. Archive,
+Trash and search leave `grouped` off. The server already sends the Notes in order;
+the grid only splits them.
+
 ## Autosave
 
 Debounce (1s) and request-serialization (only one save in flight per note, latest
@@ -229,7 +241,12 @@ surfaced to the user as a generic "something went wrong" message.
 
 `useTransition` + `useOptimistic` (React built-ins) for quick toggle mutations
 (pin/archive/trash/color) — instant UI feedback, automatic rollback on failure via
-re-render with server-confirmed state. `loading.tsx` (Next.js file convention) for
+re-render with server-confirmed state. For pin, the optimistic value is the icon only:
+the grid stays a server component, so the card moves to its new group when the
+server replies and the page re-renders (decided in #135; a client-owned card list
+was the alternative and can be added later without changing the action). A failed
+toggle shows a toast from shadcn's Sonner (`<Toaster />` in the `(app)` layout), with
+the message "Couldn't update note - please try again." `loading.tsx` (Next.js file convention) for
 route-level navigation loading between grid views. Autosave keeps its own dedicated
 `idle | saving | saved | error | conflict` status, since its UI ("Saving.../Saved" live
 region) doesn't fit the optimistic-toggle pattern.
