@@ -20,7 +20,7 @@ Out of scope for the MVP: realtime collaboration, sharing, reminders, image uplo
 Current:
 
 - Next.js 16 (App Router), React 19, TypeScript
-- Tailwind CSS 4 and shadcn/ui (Radix, class-variance-authority, lucide-react)
+- Tailwind CSS 4 and shadcn/ui (Radix, class-variance-authority, lucide-react, sonner)
 - Clerk for authentication
 - Neon Postgres accessed through Drizzle (the connection only; tables arrive with the first note ticket)
 - Deployment on Vercel

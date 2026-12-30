@@ -407,7 +407,7 @@ MVP verification is targeted and pragmatic, not an exhaustive audit:
   `ok: false`): non-blocking toast with a specific, actionable message.
 - **Failed optimistic toggle** (pin/archive/trash/restore/color rejected by
   the server): UI rolls back to server-confirmed state via re-render, plus
-  a toast: "Couldn't update note - please try again."
+  a toast: "Oops! I couldn't update note at the moment. Please try again."
 - **Autosave version conflict**: not a toast — a persistent inline warning
   banner in the editor with a "Reload" action, per the Autosave section.
   Non-blocking: the Owner can keep reading/typing, but further autosaves
