@@ -274,7 +274,7 @@ illustration artwork), reused with per-view copy:
   actionable message.
 - **Failed optimistic toggle** (pin/archive/trash/color rejected by the
   server): UI rolls back to server-confirmed state (per `flows.md`) plus a
-  toast: "Couldn't update note - please try again."
+  toast: "Oops! I couldn't update note at the moment. Please try again."
 - **Unexpected/thrown errors**: route-segment `error.tsx` fallback - icon +
   "Something went wrong" + "Try again" button calling `reset()`. No stack
   trace or technical detail shown to the owner.

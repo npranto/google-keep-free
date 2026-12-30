@@ -157,13 +157,17 @@ UI: owner clicks the pin icon on a note card (or the pin button in the editor to
     one answer for all three, no follow-up read
 → revalidatePath("/")
 → response: ActionResult<{ id, pinned }>
-  → ok: false → the transition ends, the optimistic value drops back to the server's
-    props (no hand-written rollback); toast "Couldn't update note - please try again."
+  → ok: false, or the call throws → the transition ends, the optimistic value drops back
+    to the server's props (no hand-written rollback); toast "Oops! I couldn't update note
+    at the moment. Please try again." (the client's own text, never the server's)
 → UI: the page re-renders from the server: the note is at the front of its group
   (`updated_at` was bumped, so it sorts first within its group) and NoteGrid shows
   the PINNED header and a plain divider when at least one note is pinned
 → focus: put back on that note's pin button after the move (the button keeps one fixed label,
-  "Pin note", and `aria-pressed` carries the state)
+  "Pin note", and `aria-pressed` carries the state). The card is rebuilt in the other group,
+  so the pressed button is gone: the click leaves the note id, and the new button takes
+  focus, but only while focus is still on the page body (an owner who has tabbed on keeps
+  theirs). Only the card's button does this (`restoreFocus`); the editor dialog's does not.
 ```
 
 The grid stays a server component: the icon flips at once, the card moves when the server

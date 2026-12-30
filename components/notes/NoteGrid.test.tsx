@@ -6,6 +6,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
+// Each card's pin button calls a Server Action, which reaches the database. This
+// test only draws the grid, so the action is never called.
+vi.mock("@/lib/notes/actions", () => ({ pinNote: vi.fn() }));
 
 import type { NoteCardData } from "@/lib/notes/card";
 

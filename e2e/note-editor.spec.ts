@@ -43,7 +43,10 @@ async function createNote(page: Page, title: string, body = "Written by E2E") {
   await page.getByLabel("Title", { exact: true }).fill(title);
   await page.getByLabel("Note", { exact: true }).fill(body);
   await page.getByRole("button", { name: "Close" }).click();
-  await expect(cardLink(page, title)).toBeVisible();
+  // A save is a Server Action and then a re-render of the whole grid, which
+  // holds every Note the shared test Owner ever made (over a thousand). That
+  // can take longer than the default 5 s when workers run in parallel (#158).
+  await expect(cardLink(page, title)).toBeVisible({ timeout: 15_000 });
 }
 
 // The id of the Note the URL points at.

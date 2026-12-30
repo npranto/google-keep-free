@@ -245,9 +245,16 @@ re-render with server-confirmed state. For pin, the optimistic value is the icon
 the grid stays a server component, so the card moves to its new group when the
 server replies and the page re-renders (decided in #135; a client-owned card list
 was the alternative and can be added later without changing the action). A failed
-toggle shows a toast from shadcn's Sonner (`<Toaster />` in the `(app)` layout), with
-the message "Couldn't update note - please try again." `loading.tsx` (Next.js file convention) for
-route-level navigation loading between grid views. Autosave keeps its own dedicated
+toggle (a refusal or a thrown error) shows a toast from shadcn's Sonner (one
+`<Toaster />` in the `(app)` layout), with the message "Oops! I couldn't update note
+at the moment. Please try again." The wrapper (`components/ui/sonner.tsx`) leaves out
+shadcn's `next-themes` hook, because the app has no theme provider and follows
+`prefers-color-scheme`, which Sonner's "system" theme does by itself. A pin moves the
+card to the other group, which rebuilds its button, so the pressed button is gone when
+the page re-renders: the click leaves the Note id for the new button to take focus
+(`restoreFocus` on the card's `PinButton`, never on the editor dialog's).
+`loading.tsx` (Next.js file convention) for route-level navigation loading between
+grid views. Autosave keeps its own dedicated
 `idle | saving | saved | error | conflict` status, since its UI ("Saving.../Saved" live
 region) doesn't fit the optimistic-toggle pattern.
 
