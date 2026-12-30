@@ -54,6 +54,23 @@ async function top(locator: Locator) {
   return box!.y;
 }
 
+// A button is on screen as soon as the server has rendered it, but a click or a
+// key before React has hydrated the page is lost without a trace. The grid holds
+// over a thousand cards, so that gap (about 0.2 s alone, longer under load) is
+// wide enough to hit after a reload. React keeps a button's props on the element
+// once it has hydrated it.
+async function hydrated(button: Locator) {
+  await expect
+    .poll(
+      () =>
+        button.evaluate((element) =>
+          Object.keys(element).some((key) => key.startsWith("__reactProps")),
+        ),
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+}
+
 // Counts the Server Actions still on their way, so the cleanup can wait for them.
 // The icon flips before the server has answered, so the icon alone says nothing
 // about what was saved.
@@ -89,6 +106,7 @@ async function unpinIfPinned(
     .catch(() => false);
   if (!shown || (await pinnedList(page).getByText(title).count()) === 0) return;
 
+  await hydrated(pinButton(page, title));
   await pinButton(page, title).click();
   // Longer than a test's own waits: this is cleanup, so a slow reply from the
   // database must not leave a Note pinned for every other spec.
@@ -159,6 +177,7 @@ test.describe("pin a Note from its card", () => {
       );
 
       // Unpin with the keyboard alone: focus the button, press Enter.
+      await hydrated(pinButton(page, second));
       await pinButton(page, second).focus();
       await page.keyboard.press("Enter");
       await expect(otherNotes(page).getByText(second)).toBeVisible(AFTER_SAVE);
