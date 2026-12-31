@@ -192,7 +192,7 @@ export function NoteEditorSkeleton() {
       </div>
       {/* The toolbar row: its padding and its reserved status height. */}
       <div className="border-t px-3 py-2">
-        <div className="min-h-8" />
+        <div className="min-h-10" />
       </div>
     </div>
   );

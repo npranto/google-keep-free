@@ -57,20 +57,15 @@ export function NoteEditorToolbar({
 
   return (
     <div className="flex items-center gap-2 border-t px-3 py-2">
-      {/* size-8, not the icon button's size-9: the row is sized for min-h-8 below,
-          and a taller button would make the dialog jump from loading to loaded.
-          No restoreFocus: this button never moves, so nothing needs handing back. */}
-      <PinButton
-        id={noteId}
-        pinned={pinned}
-        onPinned={onPinned}
-        className="size-8"
-      />
+      {/* No restoreFocus: this button never moves, so nothing needs handing back. */}
+      <PinButton id={noteId} pinned={pinned} onPinned={onPinned} />
       {/* Buttons for color, labels, archive and trash go here (06 to 10). */}
-      {/* min-h-8 is the height of the tallest thing this group ever holds, the
-          "Try again" button. Without it the row grows when a status appears and
-          the dialog jumps. */}
-      <div className="ml-auto flex min-h-8 min-w-0 items-center gap-2 text-sm">
+      {/* min-h-10 is two lines of this text (20px each), and the icon buttons
+          are 36px. The changed-elsewhere message is longer than the room left
+          beside the buttons on a narrow dialog, so it can wrap to a second
+          line. Without the reserve the row grows when a status appears and the
+          dialog jumps. */}
+      <div className="ml-auto flex min-h-10 min-w-0 items-center gap-2 text-sm">
         <p role="status" className={cn("min-w-0", tone)}>
           {status === "saving" && "Saving..."}
           {(status === "saved" || (status === "idle" && fadingSaved)) && (

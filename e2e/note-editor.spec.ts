@@ -651,6 +651,12 @@ test.describe("note editor dialog: a Note changed in another tab", () => {
     await expect(cardLink(page, `${title} mine`)).toHaveCount(0);
   });
 
+  // The message is longer than the room left beside the toolbar's buttons, and
+  // the font differs between machines (it wrapped on CI when the pin button
+  // arrived, and not on a Mac). The row reserves two lines, so wrapping onto a
+  // second line moves nothing. A 390 px phone needs three lines, and still
+  // grows (see features/note-editor.md): the toolbar needs a new layout for
+  // narrow dialogs before the buttons of tickets 06 to 10 arrive.
   test("keeps its size and place when the message appears", async ({
     page,
   }) => {
