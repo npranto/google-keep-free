@@ -26,15 +26,22 @@ let focusAfterMove: string | null = null;
 // `restoreFocus` is for a button inside a grid card, which moves. A button that
 // does not move (the editor dialog's) leaves it off, so it can never pull focus
 // out of the dialog when the card behind it is rebuilt.
+//
+// `onPinned` is for a button whose `pinned` does not come from the server's next
+// render. A grid card gets the new value when the page re-renders; the editor
+// dialog holds the Note it fetched once, so it keeps the accepted value itself.
+// Without it the icon would fall back to the old value when the pin settles.
 export function PinButton({
   id,
   pinned,
   restoreFocus = false,
+  onPinned,
   className,
 }: {
   id: string;
   pinned: boolean;
   restoreFocus?: boolean;
+  onPinned?: (pinned: boolean) => void;
   className?: string;
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -77,7 +84,9 @@ export function PinButton({
       } catch {
         // A network failure rejects the call itself. Same outcome as a refusal.
       }
-      if (!accepted) {
+      if (accepted) {
+        onPinned?.(next);
+      } else {
         // Nothing moves on a refusal, so the button keeps its focus. The slot
         // may by now hold a later pin's request, which is not ours to clear.
         if (focusAfterMove === id) focusAfterMove = null;

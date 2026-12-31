@@ -58,6 +58,7 @@ describe("GET /api/notes/[id]", () => {
       title: "Long",
       body: "b".repeat(BODY_MAX),
       version: note.version,
+      pinned: false,
     });
   });
 
@@ -99,7 +100,16 @@ describe("GET /api/notes/[id]", () => {
     expect(answers[0].body).not.toContain(theirs.id);
   });
 
-  it("returns only id, title, body and version", async () => {
+  it.each([[true], [false]])(
+    "returns pinned: %s as it is stored",
+    async (pinned) => {
+      const note = await seedNote({ pinned });
+
+      expect(await (await read(note.id)).json()).toMatchObject({ pinned });
+    },
+  );
+
+  it("returns only id, title, body, version and pinned", async () => {
     const note = await seedNote({ pinned: true, color: "coral" });
 
     const body = await (await read(note.id)).json();
@@ -107,6 +117,7 @@ describe("GET /api/notes/[id]", () => {
     expect(Object.keys(body).sort()).toEqual([
       "body",
       "id",
+      "pinned",
       "title",
       "version",
     ]);

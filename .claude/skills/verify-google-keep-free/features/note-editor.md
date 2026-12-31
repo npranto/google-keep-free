@@ -14,7 +14,8 @@
 - Clearing both fields shows "A note needs a title or text." with "Try again", and Escape keeps the dialog open until there is text again.
 - An id that matches no Note, or is not a UUID, shows "This note no longer exists." (a non-UUID makes no request). A failed load shows "Couldn't load this note." with Retry. Both messages are `role="alert"`.
 - A Note changed in another tab: that tab's next save is rejected, and the status becomes "This note changed elsewhere. Reload to see the latest version." with a "Reload" button (an amber icon, no toast, no "Try again"). The fields stay editable but nothing more is sent. Reload shows the other tab's text, clears the message, moves focus to the title and refreshes the card behind the dialog, and saving works again. Escape, the X or the overlay close it at once and discard what was typed since.
-- The dialog does not change size or position when a status appears, when an error or the changed-elsewhere message shows, or when the Note finishes loading (four E2E tests pin this; on a 390 px phone the changed-elsewhere message wraps and the row grows 8 px, #14).
+- The bottom row has a "Pin note" button at the left, pressed for a pinned Note. It pins and unpins without touching the text, the status or the version (see [pinning.md](pinning.md)).
+- The dialog does not change size or position when a status appears, when an error or the changed-elsewhere message shows, or when the Note finishes loading (four E2E tests pin this at desktop width). The status row reserves two lines, because the changed-elsewhere message wraps beside the pin button on some machines' fonts. On a 390 px phone that message needs three lines, so the dialog still grows 20 px there (it grew 8 px before the pin button); the toolbar needs a layout for narrow dialogs before tickets 06 to 10 add four more buttons.
 
 **Gotchas:**
 

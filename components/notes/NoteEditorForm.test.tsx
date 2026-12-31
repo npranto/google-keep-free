@@ -4,13 +4,29 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BODY_MAX, TITLE_MAX } from "@/lib/notes/validation";
 
-const { updateNote } = vi.hoisted(() => ({ updateNote: vi.fn() }));
-vi.mock("@/lib/notes/actions", () => ({ updateNote }));
+const { updateNote, pinNote } = vi.hoisted(() => ({
+  updateNote: vi.fn(),
+  pinNote: vi.fn(),
+}));
+vi.mock("@/lib/notes/actions", () => ({ updateNote, pinNote }));
+
+// The toast is drawn by <Toaster />, mounted in the (app) layout, so it is not
+// in this tree. What matters here is what the pin button asks it to say.
+const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { error: toastError } }));
 
 import { NoteEditorForm } from "./NoteEditorForm";
 
 const ID = "0b6f8f64-6d4e-4d7a-9a0e-3f6f7a1f2a11";
-const NOTE = { id: ID, title: "Groceries", body: "Milk", version: 3 };
+const NOTE = {
+  id: ID,
+  title: "Groceries",
+  body: "Milk",
+  version: 3,
+  pinned: false,
+};
+const FAILURE_TOAST =
+  "Oops! I couldn't update note at the moment. Please try again.";
 
 const saved = (version: number) => ({ ok: true, data: { id: ID, version } });
 const failed = (
@@ -26,6 +42,8 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   updateNote.mockReset();
+  pinNote.mockReset();
+  toastError.mockReset();
 });
 
 function mount(note = NOTE) {
@@ -310,6 +328,155 @@ describe("NoteEditorForm", () => {
       await act(async () => {
         expect(await flush()).toBe(true);
       });
+    });
+  });
+
+  describe("the pin button", () => {
+    const pin = (view: ReturnType<typeof mount>) =>
+      view.getByRole("button", { name: "Pin note" });
+    const pinned = (id = ID, value = true) => ({
+      ok: true,
+      data: { id, pinned: value },
+    });
+
+    // A reply the test sends itself. Never leave one unsettled: React runs every
+    // async transition as one group, so a call that never returns would also
+    // hold back the icon's rollback in whatever test runs next.
+    function pendingReply() {
+      let send!: (reply: unknown) => void;
+      const reply = new Promise((resolve) => (send = resolve));
+      return { reply, send };
+    }
+
+    it.each([
+      [false, "false"],
+      [true, "true"],
+    ])("opens %s Note with the button pressed: %s", (value, pressed) => {
+      const view = mount({ ...NOTE, pinned: value });
+
+      expect(pin(view).getAttribute("aria-pressed")).toBe(pressed);
+    });
+
+    it("flips at once, asks to pin, and stays pinned when the server accepts", async () => {
+      const { reply, send } = pendingReply();
+      pinNote.mockReturnValue(reply);
+      const view = mount();
+
+      await act(async () => pin(view).click());
+
+      expect(pinNote).toHaveBeenCalledWith({ id: ID, pinned: true });
+      expect(pin(view).getAttribute("aria-pressed")).toBe("true");
+
+      await act(async () => send(pinned()));
+      // The Note is not fetched again, so the form itself keeps the new value.
+      expect(pin(view).getAttribute("aria-pressed")).toBe("true");
+      expect(toastError).not.toHaveBeenCalled();
+    });
+
+    it("asks to unpin a pinned Note, and stays unpinned when the server accepts", async () => {
+      pinNote.mockResolvedValue(pinned(ID, false));
+      const view = mount({ ...NOTE, pinned: true });
+
+      await act(async () => pin(view).click());
+
+      expect(pinNote).toHaveBeenCalledWith({ id: ID, pinned: false });
+      expect(pin(view).getAttribute("aria-pressed")).toBe("false");
+    });
+
+    it("pins and unpins again from where the last accepted pin left it", async () => {
+      pinNote
+        .mockResolvedValueOnce(pinned())
+        .mockResolvedValueOnce(pinned(ID, false));
+      const view = mount();
+
+      await act(async () => pin(view).click());
+      await act(async () => pin(view).click());
+
+      expect(pinNote.mock.calls).toEqual([
+        [{ id: ID, pinned: true }],
+        [{ id: ID, pinned: false }],
+      ]);
+      expect(pin(view).getAttribute("aria-pressed")).toBe("false");
+    });
+
+    it("goes back and shows the toast when the server refuses", async () => {
+      pinNote.mockResolvedValue({
+        ok: false,
+        error: { kind: "not_found", message: "This note could not be pinned" },
+      });
+      const view = mount();
+
+      await act(async () => pin(view).click());
+
+      expect(pin(view).getAttribute("aria-pressed")).toBe("false");
+      expect(toastError).toHaveBeenCalledWith(FAILURE_TOAST);
+    });
+
+    it("goes back and shows the toast when the call itself fails", async () => {
+      pinNote.mockRejectedValue(new TypeError("offline"));
+      const view = mount();
+
+      await act(async () => pin(view).click());
+
+      expect(pin(view).getAttribute("aria-pressed")).toBe("false");
+      expect(toastError).toHaveBeenCalledWith(FAILURE_TOAST);
+    });
+
+    it("leaves the typed text, the status and the save's version alone", async () => {
+      pinNote.mockResolvedValue(pinned());
+      updateNote
+        .mockResolvedValueOnce(saved(4))
+        .mockResolvedValueOnce(saved(5));
+      const view = mount();
+
+      type(view.title, "Groceries list");
+      await act(async () => pin(view).click());
+
+      expect(view.title.value).toBe("Groceries list");
+      // The pin is not a save: the status is still waiting for the typed text.
+      expect(view.status().textContent).toBe("");
+      expect(updateNote).not.toHaveBeenCalled();
+
+      await act(async () => vi.advanceTimersByTime(1000));
+      expect(updateNote).toHaveBeenLastCalledWith({
+        id: ID,
+        title: "Groceries list",
+        body: "Milk",
+        version: 3,
+      });
+      expect(view.status().textContent).toBe("Saved");
+
+      // A pin after the save changes neither the status nor the next version.
+      await act(async () => pin(view).click());
+      expect(view.status().textContent).toBe("Saved");
+      type(view.body, "Milk, eggs");
+      await act(async () => vi.advanceTimersByTime(1000));
+      expect(updateNote).toHaveBeenLastCalledWith({
+        id: ID,
+        title: "Groceries list",
+        body: "Milk, eggs",
+        version: 4,
+      });
+    });
+
+    it("keeps a save that is still on its way, and the pin asked for meanwhile", async () => {
+      const save = pendingReply();
+      updateNote.mockReturnValue(save.reply);
+      pinNote.mockResolvedValue(pinned());
+      const view = mount();
+
+      type(view.title, "Groceries list");
+      await act(async () => vi.advanceTimersByTime(1000));
+      expect(view.status().textContent).toBe("Saving...");
+
+      await act(async () => pin(view).click());
+      expect(pinNote).toHaveBeenCalledWith({ id: ID, pinned: true });
+      expect(pin(view).getAttribute("aria-pressed")).toBe("true");
+      expect(view.status().textContent).toBe("Saving...");
+
+      await act(async () => save.send(saved(4)));
+      expect(view.status().textContent).toBe("Saved");
+      expect(pin(view).getAttribute("aria-pressed")).toBe("true");
     });
   });
 

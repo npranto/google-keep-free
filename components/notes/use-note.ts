@@ -9,6 +9,7 @@ const noteSchema = z.object({
   title: z.string(),
   body: z.string(),
   version: z.int32().positive(),
+  pinned: z.boolean(),
 });
 
 export type FullNote = z.infer<typeof noteSchema>;

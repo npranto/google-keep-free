@@ -22,7 +22,13 @@ export async function GET(
   }
 
   return NextResponse.json(
-    { id: note.id, title: note.title, body: note.body, version: note.version },
+    {
+      id: note.id,
+      title: note.title,
+      body: note.body,
+      version: note.version,
+      pinned: note.pinned,
+    },
     { headers },
   );
 }

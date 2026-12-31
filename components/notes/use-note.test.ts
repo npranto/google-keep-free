@@ -6,7 +6,13 @@ import { useNote } from "./use-note";
 
 const ID = "0b6f8f64-6d4e-4d7a-9a0e-3f6f7a1f2a11";
 const OTHER_ID = "5c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
-const NOTE = { id: ID, title: "Groceries", body: "Milk", version: 3 };
+const NOTE = {
+  id: ID,
+  title: "Groceries",
+  body: "Milk",
+  version: 3,
+  pinned: false,
+};
 
 // fetch is the system boundary: replacing it keeps the tests offline.
 const fetchMock = vi.fn();
@@ -61,6 +67,18 @@ describe("useNote", () => {
       () => Promise.resolve(new Response("<html></html>", { status: 200 })),
     ],
     ["JSON of the wrong shape", () => Promise.resolve(json({ title: 1 }))],
+    // An answer from before `pinned` existed must not open with a guessed pin.
+    [
+      "JSON without pinned",
+      () =>
+        Promise.resolve(
+          json({ id: NOTE.id, title: NOTE.title, body: NOTE.body, version: 3 }),
+        ),
+    ],
+    [
+      "JSON with pinned of the wrong type",
+      () => Promise.resolve(json({ ...NOTE, pinned: "yes" })),
+    ],
     ["a network failure", () => Promise.reject(new TypeError("offline"))],
   ])("is error on %s", async (_name, answer) => {
     fetchMock.mockImplementation(answer);
