@@ -262,3 +262,128 @@ test.describe("pin a Note from its card", () => {
     }
   });
 });
+
+const dialog = (page: Page) => page.getByRole("dialog", { name: "Edit note" });
+const dialogPin = (page: Page) =>
+  dialog(page).getByRole("button", { name: "Pin note" });
+// An open dialog hides everything behind it from assistive tech (aria-hidden),
+// so the grid under it is found with includeHidden: it is still on screen.
+const pinnedBehind = (page: Page) =>
+  page.getByRole("list", { name: "Pinned", includeHidden: true });
+const othersBehind = (page: Page) =>
+  page.getByRole("list", { name: "Notes", includeHidden: true });
+const cardLink = (page: Page, title: string) =>
+  page.getByRole("link", { name: title, exact: true });
+
+// Opens a Note and waits for its form: the pin button is part of it, so it is
+// there only once the whole Note has loaded.
+async function openNote(page: Page, title: string) {
+  await cardLink(page, title).click();
+  await expect(dialogPin(page)).toBeVisible(AFTER_SAVE);
+}
+
+// Closing goes back in history, which is asynchronous: opening again before it
+// has finished would leave the address, and so the dialog, unchanged.
+async function closeNote(page: Page) {
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+}
+
+test.describe("pin a Note from the editor dialog", () => {
+  test("pins it from the toolbar, shows it under PINNED, and unpins it on the next visit", async ({
+    page,
+  }) => {
+    await signInAsOwner(page);
+    const actions = watchServerActions(page);
+    const title = uniqueTitle("dialog pin");
+    await createNote(page, title);
+
+    let passed = false;
+    try {
+      // An unpinned Note opens with the button not pressed.
+      await openNote(page, title);
+      await expect(dialogPin(page)).toHaveAttribute("aria-pressed", "false");
+
+      // The icon flips before the server has replied, and the card behind
+      // stays where it is until then.
+      await slowServerActions(page, 1500);
+      await dialogPin(page).click();
+      await expect(dialogPin(page)).toHaveAttribute("aria-pressed", "true");
+      await expect(othersBehind(page).getByText(title)).toBeVisible();
+      await page.unrouteAll({ behavior: "wait" });
+
+      // Pinned for good: the icon stays pressed, with the dialog still open,
+      // and the card behind has moved under PINNED.
+      await expect(pinnedBehind(page).getByText(title)).toBeVisible(AFTER_SAVE);
+      await expect(dialogPin(page)).toHaveAttribute("aria-pressed", "true");
+      await closeNote(page);
+      await expect(pinnedList(page).getByText(title)).toBeVisible();
+
+      // Reopened, the Note is still pinned. Unpin it.
+      await openNote(page, title);
+      await expect(dialogPin(page)).toHaveAttribute("aria-pressed", "true");
+      await dialogPin(page).click();
+      await expect(dialogPin(page)).toHaveAttribute("aria-pressed", "false");
+      await expect(pinnedBehind(page).getByText(title)).toHaveCount(
+        0,
+        AFTER_SAVE,
+      );
+      await closeNote(page);
+      await expect(otherNotes(page).getByText(title)).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Pinned" })).toHaveCount(
+        0,
+      );
+
+      // And it opens unpressed after a reload, not from a stale copy.
+      await page.reload();
+      await openNote(page, title);
+      await expect(dialogPin(page)).toHaveAttribute("aria-pressed", "false");
+      // Closed, so the cleanup's reload does not open it again over the grid.
+      await closeNote(page);
+      passed = true;
+    } finally {
+      await cleanUp(passed, () => unpinIfPinned(page, title, actions));
+    }
+  });
+
+  test("a pin while a save is still on its way loses neither", async ({
+    page,
+  }) => {
+    await signInAsOwner(page);
+    const actions = watchServerActions(page);
+    const title = uniqueTitle("dialog pin during save");
+    const edited = `${title} edited`;
+    await createNote(page, title);
+
+    let passed = false;
+    try {
+      await openNote(page, title);
+      await slowServerActions(page, 1500);
+      await dialog(page).getByLabel("Title", { exact: true }).fill(edited);
+      await expect(dialog(page).getByRole("status")).toHaveText("Saving...", {
+        timeout: 5_000,
+      });
+
+      // The pin is asked for while the save is still out. Both reach the server.
+      await dialogPin(page).click();
+      await expect(dialogPin(page)).toHaveAttribute("aria-pressed", "true");
+      await expect(dialog(page).getByRole("status")).toHaveText("Saved", {
+        timeout: 10_000,
+      });
+      await expect(dialogPin(page)).toHaveAttribute("aria-pressed", "true");
+      await page.unrouteAll({ behavior: "wait" });
+      await closeNote(page);
+
+      // The edited title is saved, and the Note is under PINNED, after a reload.
+      await page.reload();
+      await expect(pinnedList(page).getByText(edited)).toBeVisible();
+      await openNote(page, edited);
+      await expect(dialogPin(page)).toHaveAttribute("aria-pressed", "true");
+      // Closed, so the cleanup's reload does not open it again over the grid.
+      await closeNote(page);
+      passed = true;
+    } finally {
+      await cleanUp(passed, () => unpinIfPinned(page, edited, actions));
+    }
+  });
+});

@@ -44,6 +44,9 @@ type Props = {
 export function NoteEditorForm({ note, registerFlush, onReload }: Props) {
   const [title, setTitle] = useState(note.title);
   const [body, setBody] = useState(note.body);
+  // The Note was fetched once, so the pin the server accepted is kept here. A
+  // reload after a conflict mounts a fresh form, which starts from the fresh one.
+  const [pinned, setPinned] = useState(note.pinned);
   const [errorMessage, setErrorMessage] = useState(SAVE_FAILED);
   const titleField = useRef<HTMLInputElement>(null);
   const bodyField = useRef<HTMLTextAreaElement>(null);
@@ -152,6 +155,9 @@ export function NoteEditorForm({ note, registerFlush, onReload }: Props) {
         />
       </div>
       <NoteEditorToolbar
+        noteId={note.id}
+        pinned={pinned}
+        onPinned={setPinned}
         status={status}
         errorMessage={errorMessage}
         onRetry={() => void flush()}

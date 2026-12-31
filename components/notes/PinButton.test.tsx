@@ -88,6 +88,39 @@ describe("PinButton", () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 
+  describe("onPinned", () => {
+    it("reports the value the server accepted, so a holder of the Note can keep it", async () => {
+      pinNote.mockResolvedValue({ ok: true, data: { id: ID, pinned: true } });
+      const onPinned = vi.fn();
+      render(<PinButton id={ID} pinned={false} onPinned={onPinned} />);
+
+      await act(async () => button().click());
+
+      expect(onPinned).toHaveBeenCalledTimes(1);
+      expect(onPinned).toHaveBeenCalledWith(true);
+    });
+
+    it.each([
+      [
+        "a refusal",
+        () =>
+          Promise.resolve({
+            ok: false,
+            error: { kind: "not_found", message: "x" },
+          }),
+      ],
+      ["a failed call", () => Promise.reject(new TypeError("offline"))],
+    ])("reports nothing after %s", async (_name, answer) => {
+      pinNote.mockImplementation(answer);
+      const onPinned = vi.fn();
+      render(<PinButton id={ID} pinned={false} onPinned={onPinned} />);
+
+      await act(async () => button().click());
+
+      expect(onPinned).not.toHaveBeenCalled();
+    });
+  });
+
   // Pinning moves the card to the other group, so React builds a new button and
   // throws the pressed one away, and focus would fall to the page. A remount is
   // simulated with a new key, the way the grid's second list does it.
